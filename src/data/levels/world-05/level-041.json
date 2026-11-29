@@ -93,8 +93,114 @@
     }
   ],
   "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Main Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 5
+      }
+    },
+    {
+      "id": "SEC_BUS",
+      "label": "Security Sub-Circuit",
+      "initialPowered": true,
+      "initialRoute": "ALERT_GRID"
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L41_DOMINO_OPTIMAL",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        },
+        {
+          "system": "POWER",
+          "targetId": "SEC_BUS",
+          "operation": "POWER_OFF",
+          "route": "STANDBY",
+          "notification": "SECURITY CIRCUIT → STANDBY"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 8,
+            "y": 2
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING"
+        }
+      ]
+    },
+    {
+      "id": "L41_SCENARIO_D_OVERLOAD",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S1"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "OVERLOAD",
+          "notification": "EMERGENCY POWER → CIRCUIT OVERLOAD"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 10,
+            "y": 9
+          },
+          "durationTicks": 240,
+          "notification": "GUARD RESPONSE → INVESTIGATING BREACH"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 3,
   "optimalGhosts": 2,
   "timeLimitTicks": 3600,
-  "hint": "Layer ghost timelines to clear interconnected locks."
+  "hint": "Different plate combinations route power to different vault circuits."
 }

@@ -59,7 +59,18 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           </div>
 
           <div>
-            <h3 className="font-semibold text-[#F1F5F9] mb-1">4. Steal Loot, Escape &amp; Rank</h3>
+            <h3 className="font-semibold text-[#F1F5F9] mb-1">4. The Domino Protocol</h3>
+            <p>
+              Levers and plates also feed the centralized{' '}
+              <strong className="text-cyan-300">Vault Power Network</strong>. A single switch can
+              trigger a chain reaction across power circuits, doors, lasers, cameras, and guard
+              investigations—and the outcome depends on which plates or circuits your ghosts hold
+              active at the moment you trigger it.
+            </p>
+          </div>
+
+          <div>
+            <h3 className="font-semibold text-[#F1F5F9] mb-1">5. Steal Loot, Escape &amp; Rank</h3>
             <p>
               Collect the amber Vault Core to unlock the green Exit pad. Completing the heist with
               the optimal target number of ghosts earns an{' '}

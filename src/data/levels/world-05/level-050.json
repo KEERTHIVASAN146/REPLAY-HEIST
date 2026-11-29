@@ -80,7 +80,17 @@
       "range": 4
     }
   ],
-  "levers": [],
+  "levers": [
+    {
+      "id": "S3",
+      "x": 12,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
   "pressurePlates": [
     {
       "id": "S1",
@@ -96,14 +106,6 @@
       "y": 9,
       "targetIds": [
         "D1"
-      ]
-    },
-    {
-      "id": "S3",
-      "x": 12,
-      "y": 1,
-      "targetIds": [
-        "D2"
       ]
     }
   ],
@@ -154,8 +156,250 @@
       "phaseOffsetTicks": 60
     }
   ],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Main Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 5
+      }
+    },
+    {
+      "id": "SEC_BUS",
+      "label": "Security Sub-Circuit",
+      "initialPowered": true,
+      "initialRoute": "ALERT_GRID"
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L50_DOMINO_OPTIMAL",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S2"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        },
+        {
+          "system": "POWER",
+          "targetId": "SEC_BUS",
+          "operation": "POWER_OFF",
+          "route": "STANDBY",
+          "notification": "SECURITY CIRCUIT → STANDBY"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "DEACTIVATE",
+          "notification": "LASER GRID → DEACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": -20,
+          "sweepAngleDeg": 30,
+          "notification": "CAMERA NETWORK → RECONFIGURED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 9,
+            "y": 2
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING"
+        }
+      ]
+    },
+    {
+      "id": "L50_SCENARIO_A",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S2"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "NORTH_CONDUIT",
+          "notification": "POWER ROUTED → NORTH CONDUIT"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "ACTIVATE",
+          "notification": "LASER GRID → ACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "BACKUP_SWEEP",
+          "notification": "CAMERA NETWORK → BACKUP SURVEILLANCE"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 9,
+            "y": 8
+          },
+          "durationTicks": 210,
+          "notification": "GUARD RESPONSE → INVESTIGATING"
+        }
+      ]
+    },
+    {
+      "id": "L50_SCENARIO_B",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S2"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "SEC_BUS",
+          "operation": "SET_ROUTE",
+          "route": "SECONDARY_CIRCUIT",
+          "notification": "POWER ROUTED → SECONDARY CIRCUIT"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "DEACTIVATE",
+          "notification": "LASER GRID → DEACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": 180,
+          "notification": "CAMERA NETWORK → OPPOSITE CORRIDOR"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "CLOSE",
+          "notification": "OUTER DOOR → SEALED"
+        }
+      ]
+    },
+    {
+      "id": "L50_SCENARIO_D_OVERLOAD",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S2"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "OVERLOAD",
+          "notification": "EMERGENCY POWER → CIRCUIT OVERLOAD"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "ACTIVATE",
+          "notification": "LASER GRID → EMERGENCY ACTIVE"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "BACKUP_SWEEP",
+          "notification": "CAMERA NETWORK → ALERT SWEEP"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 12,
+            "y": 1
+          },
+          "durationTicks": 240,
+          "notification": "GUARD RESPONSE → INVESTIGATING BREACH"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 3,
   "optimalGhosts": 3,
   "timeLimitTicks": 3600,
-  "hint": "Layer ghost timelines to clear interconnected locks."
+  "hint": "Different plate combinations route power to different vault circuits."
 }

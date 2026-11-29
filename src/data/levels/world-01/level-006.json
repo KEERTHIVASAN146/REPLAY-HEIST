@@ -62,8 +62,79 @@
     }
   ],
   "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Dual Phase Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    },
+    {
+      "id": "PHASE_B",
+      "label": "Secondary Phase",
+      "initialPowered": false,
+      "initialRoute": "STANDBY"
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L6_PHASE_A",
+      "trigger": {
+        "type": "PLATE_PRESSED",
+        "sourceId": "P1"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "POWER_ON",
+          "route": "PHASE_A",
+          "notification": "PHASE A → CHARGED"
+        }
+      ]
+    },
+    {
+      "id": "L6_PHASE_B_DUAL",
+      "trigger": {
+        "type": "PLATE_PRESSED",
+        "sourceId": "P2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "P1"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT"
+        },
+        {
+          "system": "POWER",
+          "targetId": "PHASE_B",
+          "operation": "POWER_ON",
+          "route": "SYNCHRONIZED",
+          "notification": "DUAL PHASE → SYNCHRONIZED"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 2,
   "optimalGhosts": 2,
   "timeLimitTicks": 3600,
-  "hint": "This bulkhead requires two simultaneous plates. Layer Ghost 1 and Ghost 2 before crossing."
+  "hint": "Both plates must charge the Dual Bus simultaneously. Layer Ghost 1 and Ghost 2."
 }

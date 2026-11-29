@@ -6,12 +6,15 @@ import { validateLevel } from '../src/systems/LevelValidator';
 import type {
   ActionCode,
   CameraConfig,
+  DominoConsequence,
+  DominoRule,
   DoorConfig,
   GuardConfig,
   LaserConfig,
   LevelData,
   LeverConfig,
   Point,
+  PowerCircuitConfig,
   PressurePlateConfig,
   RecordedAction,
   RecordedRun,
@@ -550,19 +553,61 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 2) {
-    // L2: Single lever opens door
+    // L2: Single lever opens door via Power Network
     drawVWall(grid, 6, 1, h - 2, [4]);
     setWall(grid, 3, 2);
     setWall(grid, 3, 6);
     spawn = { x: 1, y: 4 };
+    const node1 = { x: 2, y: 4 };
+    setFloor(grid, node1.x, node1.y);
     levers.push({ id: 'L1', x: 4, y: 2, targetIds: ['D1'], mode: 'toggle' });
     doors.push({ id: 'D1', x: 6, y: 4, requiredIds: ['L1'], logic: 'AND' });
     loot = { x: 8, y: 2 };
     exit = { x: 9, y: 6 };
-    hint = 'Press E near the lever to toggle open the vault door.';
+    hint = 'Press E near the lever to route power through the Vault Bus and open the door.';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'Main Power Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+      { id: 'VAULT_RELAY', label: 'Bulkhead Relay', initialPowered: false, initialRoute: 'LOCKED' },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L2_POWER_CASCADE',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'L1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'MAIN_VAULT',
+            notification: 'POWER ROUTED → MAIN VAULT',
+            emitTrigger: { type: 'CIRCUIT_POWERED', sourceId: 'MAIN_BUS' },
+          },
+        ],
+      },
+      {
+        id: 'L2_RELAY_UNLOCK',
+        trigger: { type: 'CIRCUIT_POWERED', sourceId: 'MAIN_BUS' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'VAULT_RELAY',
+            operation: 'POWER_ON',
+            route: 'ENGAGED',
+            notification: 'RELAY ENERGIZED → BULKHEAD',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 1, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts, optimalGhosts: 0, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 4, y: 2 }, { interactAtGoal: true });
@@ -572,20 +617,62 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 3) {
-    // L3: Maze + Lever
+    // L3: Maze + Lever + Domino Bus
     drawVWall(grid, 3, 1, 5);
     drawVWall(grid, 6, 1, h - 2, [5]);
     setWall(grid, 4, 3);
     setWall(grid, 4, 4);
     spawn = { x: 1, y: 2 };
+    const node1 = { x: 2, y: 2 };
+    setFloor(grid, node1.x, node1.y);
     levers.push({ id: 'L1', x: 4, y: 1, targetIds: ['D1'], mode: 'toggle' });
     doors.push({ id: 'D1', x: 6, y: 5, requiredIds: ['L1'], logic: 'AND' });
     loot = { x: 8, y: 3 };
     exit = { x: 9, y: 7 };
-    hint = 'Navigate the drafting corridors, flip the north switch, and extract the core.';
+    hint = 'Navigate the drafting corridors, flip the north switch to route power, and extract the core.';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'Main Power Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+      { id: 'VAULT_RELAY', label: 'Bulkhead Relay', initialPowered: false, initialRoute: 'LOCKED' },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L3_POWER_ROUTE',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'L1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'NORTH_CORRIDOR',
+            notification: 'POWER ROUTED → NORTH CORRIDOR',
+            emitTrigger: { type: 'CIRCUIT_POWERED', sourceId: 'MAIN_BUS' },
+          },
+        ],
+      },
+      {
+        id: 'L3_DOOR_CHAIN',
+        trigger: { type: 'CIRCUIT_POWERED', sourceId: 'MAIN_BUS' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'VAULT_RELAY',
+            operation: 'POWER_ON',
+            route: 'UNLOCK_BUS',
+            notification: 'VAULT RELAY → ENERGIZED',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 1, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts, optimalGhosts: 0, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 4, y: 1 }, { interactAtGoal: true });
@@ -595,18 +682,72 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 4) {
-    // L4: First Ghost Pressure Plate puzzle!
+    // L4: First Ghost Pressure Plate puzzle with Domino Bus!
     drawVWall(grid, 5, 1, h - 2, [4]);
     drawHWall(grid, 3, 1, 3);
     spawn = { x: 1, y: 5 };
+    const node1 = { x: 2, y: 5 };
+    setFloor(grid, node1.x, node1.y);
     pressurePlates.push({ id: 'P1', x: 2, y: 1, targetIds: ['D1'] });
     doors.push({ id: 'D1', x: 5, y: 4, requiredIds: ['P1'], logic: 'AND' });
     loot = { x: 8, y: 2 };
     exit = { x: 9, y: 6 };
-    hint = 'Stand on the pressure plate, then press R to rewind. Ghost 1 will hold the door open for you!';
+    hint = 'Stand on the pressure plate, then press R to rewind. Ghost 1 sustains the Domino power bus!';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'Vault Power Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+      { id: 'GATE_CIRCUIT', label: 'Gate Relay', initialPowered: false, initialRoute: 'LOCKED' },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L4_PLATE_ENGAGE',
+        trigger: { type: 'PLATE_PRESSED', sourceId: 'P1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'GATE_HOLD',
+            notification: 'POWER ROUTED → GATE CIRCUIT',
+          },
+          {
+            system: 'POWER',
+            targetId: 'GATE_CIRCUIT',
+            operation: 'POWER_ON',
+            route: 'ACTIVE',
+            notification: 'GATE RELAY → SUSTAINED',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+        ],
+      },
+      {
+        id: 'L4_PLATE_RELEASE',
+        trigger: { type: 'PLATE_RELEASED', sourceId: 'P1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'POWER_OFF',
+            route: 'STANDBY',
+            notification: 'POWER CUT → GATE CIRCUIT',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'CLOSE',
+            notification: 'SECURITY DOOR → SEALED',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 2, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts, optimalGhosts: 1, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 2, y: 1 }, { stayUntilTick: 900 });
@@ -616,20 +757,74 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 5) {
-    // L5: Plate + Lever coordination
+    // L5: Conditional Domino Chain: Ghost holds P1 so Lever L1 unlocks D2 instead of overloading!
     drawVWall(grid, 5, 1, h - 2, [4]);
     drawVWall(grid, 9, 1, h - 2, [6]);
     spawn = { x: 1, y: 4 };
+    const node1 = { x: 2, y: 4 };
+    setFloor(grid, node1.x, node1.y);
     pressurePlates.push({ id: 'P1', x: 2, y: 1, targetIds: ['D1'] });
     levers.push({ id: 'L1', x: 7, y: 1, targetIds: ['D2'], mode: 'toggle' });
     doors.push({ id: 'D1', x: 5, y: 4, requiredIds: ['P1'], logic: 'AND' });
     doors.push({ id: 'D2', x: 9, y: 6, requiredIds: ['L1'], logic: 'AND' });
     loot = { x: 11, y: 2 };
     exit = { x: 11, y: 6 };
-    hint = 'Have Ghost 1 hold the entry plate, then flip the inner lever yourself.';
+    hint = 'Have Ghost 1 hold the entry plate, then flip the inner lever to complete the Domino route.';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'Main Vault Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+      { id: 'INNER_BUS', label: 'Inner Vault Bus', initialPowered: false, initialRoute: 'STANDBY' },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L5_PLATE_ROUTE',
+        trigger: { type: 'PLATE_PRESSED', sourceId: 'P1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'BRIDGE_READY',
+            notification: 'POWER ROUTED → OUTER GATE',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'OUTER DOOR → UNLOCKED',
+          },
+        ],
+      },
+      {
+        id: 'L5_LEVER_CASCADE',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'L1' },
+        conditions: [{ kind: 'PLATE_ACTIVE', id: 'P1' }],
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'INNER_BUS',
+            operation: 'SET_ROUTE',
+            route: 'INNER_VAULT',
+            notification: 'POWER ROUTED → INNER VAULT',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D2',
+            operation: 'OPEN',
+            notification: 'INNER DOOR → UNLOCKED',
+          },
+          {
+            system: 'MECHANISM',
+            targetId: 'L1',
+            operation: 'LOCK_LEVER',
+            notification: 'CIRCUIT LOCKED → VAULT SECURE',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 2, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts, optimalGhosts: 1, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 2, y: 1 }, { stayUntilTick: 900 });
@@ -640,20 +835,69 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 6) {
-    // L6: Two-plate AND-gate! Requires Ghost 1 + Ghost 2 (or Ghost 1 + Player if player crosses? Wait: door is between them!)
+    // L6: Two-plate AND-gate with Domino power surge
     drawVWall(grid, 7, 1, h - 2, [4]);
     setWall(grid, 4, 3);
     setWall(grid, 4, 5);
     spawn = { x: 1, y: 4 };
+    const node1 = { x: 2, y: 4 };
+    setFloor(grid, node1.x, node1.y);
     pressurePlates.push({ id: 'P1', x: 2, y: 1, targetIds: ['D1'] });
     pressurePlates.push({ id: 'P2', x: 2, y: 7, targetIds: ['D1'] });
     doors.push({ id: 'D1', x: 7, y: 4, requiredIds: ['P1', 'P2'], logic: 'AND' });
     loot = { x: 10, y: 2 };
     exit = { x: 11, y: 6 };
-    hint = 'This bulkhead requires two simultaneous plates. Layer Ghost 1 and Ghost 2 before crossing.';
+    hint = 'Both plates must charge the Dual Bus simultaneously. Layer Ghost 1 and Ghost 2.';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'Dual Phase Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+      { id: 'PHASE_B', label: 'Secondary Phase', initialPowered: false, initialRoute: 'STANDBY' },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L6_PHASE_A',
+        trigger: { type: 'PLATE_PRESSED', sourceId: 'P1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'POWER_ON',
+            route: 'PHASE_A',
+            notification: 'PHASE A → CHARGED',
+          },
+        ],
+      },
+      {
+        id: 'L6_PHASE_B_DUAL',
+        trigger: { type: 'PLATE_PRESSED', sourceId: 'P2' },
+        conditions: [{ kind: 'PLATE_ACTIVE', id: 'P1' }],
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'MAIN_VAULT',
+            notification: 'POWER ROUTED → MAIN VAULT',
+          },
+          {
+            system: 'POWER',
+            targetId: 'PHASE_B',
+            operation: 'POWER_ON',
+            route: 'SYNCHRONIZED',
+            notification: 'DUAL PHASE → SYNCHRONIZED',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 2, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts: 2, optimalGhosts: 2, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 2, y: 1 }, { stayUntilTick: 1100 });
@@ -694,11 +938,13 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 8) {
-    // L8: Guard + Lever
+    // L8: Guard + Lever Domino Lure (3-system cascade: Power -> Door -> Guard Investigation)
     drawVWall(grid, 8, 1, h - 2, [4]);
     setWall(grid, 4, 3);
     setWall(grid, 4, 5);
     spawn = { x: 1, y: 4 };
+    const node1 = { x: 2, y: 4 };
+    setFloor(grid, node1.x, node1.y);
     levers.push({ id: 'L1', x: 5, y: 1, targetIds: ['D1'], mode: 'toggle' });
     doors.push({ id: 'D1', x: 8, y: 4, requiredIds: ['L1'], logic: 'AND' });
     guards.push({
@@ -713,10 +959,43 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
     });
     loot = { x: 10, y: 2 };
     exit = { x: 11, y: 6 };
-    hint = 'Send Ghost 1 to pull the north lever while avoiding the patrol guard.';
+    hint = 'Send Ghost 1 to pull the north lever: power reroutes, the gate unlocks, and the guard investigates south.';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'East Gate Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L8_DOMINO_LURE',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'L1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'MAIN_VAULT',
+            notification: 'POWER ROUTED → EAST GATE',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+          {
+            system: 'GUARD',
+            targetId: 'G1',
+            operation: 'INVESTIGATE',
+            investigatePos: { x: 6, y: 7 },
+            durationTicks: 180,
+            notification: 'GUARD RESPONSE → INVESTIGATING SOUTH',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 3, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts, optimalGhosts: 1, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 5, y: 1 }, { interactAtGoal: true });
@@ -726,10 +1005,12 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 9) {
-    // L9: Guard + Pressure Plate (Ghost stays safely in side alcove)
+    // L9: Guard + Pressure Plate (Ghost stays safely in side alcove, triggering 3-system cascade)
     drawVWall(grid, 8, 1, h - 2, [4]);
     drawHWall(grid, 3, 2, 4);
     spawn = { x: 1, y: 4 };
+    const node1 = { x: 2, y: 4 };
+    setFloor(grid, node1.x, node1.y);
     pressurePlates.push({ id: 'P1', x: 3, y: 1, targetIds: ['D1'] });
     doors.push({ id: 'D1', x: 8, y: 4, requiredIds: ['P1'], logic: 'AND' });
     guards.push({
@@ -744,10 +1025,43 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
     });
     loot = { x: 10, y: 6 };
     exit = { x: 11, y: 2 };
-    hint = 'Shelter Ghost 1 on the shielded plate so the guard cannot derez them.';
+    hint = 'Shelter Ghost 1 on the shielded plate to sustain the Domino circuit and open the east gate.';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'Vault Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+      { id: 'AUX_BUS', label: 'Sensor Relay', initialPowered: true, initialRoute: 'ACTIVE' },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L9_PLATE_CASCADE',
+        trigger: { type: 'PLATE_PRESSED', sourceId: 'P1' },
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'MAIN_VAULT',
+            notification: 'POWER ROUTED → MAIN VAULT',
+          },
+          {
+            system: 'POWER',
+            targetId: 'AUX_BUS',
+            operation: 'POWER_OFF',
+            route: 'BYPASSED',
+            notification: 'SENSOR RELAY → BYPASSED',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 3, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts, optimalGhosts: 1, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 3, y: 1 }, { stayUntilTick: 1200 });
@@ -757,11 +1071,13 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   if (id === 10) {
-    // L10: World 1 Finale — Guard + Plate + Lever + Dual AND-gate
+    // L10: World 1 Finale — Conditional Domino Protocol (P1 active vs inactive!)
     drawVWall(grid, 8, 1, h - 2, [4]);
     drawHWall(grid, 3, 1, 3);
     setWall(grid, 5, 5);
     spawn = { x: 1, y: 5 };
+    const node1 = { x: 2, y: 5 };
+    setFloor(grid, node1.x, node1.y);
     pressurePlates.push({ id: 'P1', x: 2, y: 1, targetIds: ['D1'] });
     levers.push({ id: 'L1', x: 5, y: 7, targetIds: ['D1'], mode: 'toggle' });
     doors.push({ id: 'D1', x: 8, y: 4, requiredIds: ['P1', 'L1'], logic: 'AND' });
@@ -777,10 +1093,68 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
     });
     loot = { x: 11, y: 2 };
     exit = { x: 11, y: 7 };
-    hint = 'Combine a held plate and a toggled lever past the guard to breach the Training Vault.';
+    hint = 'Ghost 1 must hold P1 before Ghost 2 pulls L1—otherwise the main bus overloads!';
+    const powerCircuits: PowerCircuitConfig[] = [
+      { id: 'MAIN_BUS', label: 'Training Core Bus', initialPowered: false, initialRoute: 'STANDBY', nodePos: node1 },
+    ];
+    const dominoRules: DominoRule[] = [
+      {
+        id: 'L10_CONDITIONAL_SUCCESS',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'L1' },
+        conditions: [
+          { kind: 'PLATE_ACTIVE', id: 'P1' },
+          { kind: 'CIRCUIT_NOT_OVERLOADED', id: 'MAIN_BUS' },
+        ],
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'MAIN_VAULT',
+            notification: 'POWER ROUTED → TRAINING CORE',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D1',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+          {
+            system: 'GUARD',
+            targetId: 'G1',
+            operation: 'INVESTIGATE',
+            investigatePos: { x: 6, y: 2 },
+            durationTicks: 180,
+            notification: 'GUARD RESPONSE → INVESTIGATING NORTH',
+          },
+        ],
+      },
+      {
+        id: 'L10_CONDITIONAL_OVERLOAD',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'L1' },
+        conditions: [{ kind: 'PLATE_INACTIVE', id: 'P1' }],
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'OVERLOAD',
+            notification: 'CIRCUIT OVERLOAD → PLATE P1 REQUIRED',
+          },
+          {
+            system: 'GUARD',
+            targetId: 'G1',
+            operation: 'INVESTIGATE',
+            investigatePos: { x: 5, y: 7 },
+            durationTicks: 220,
+            notification: 'GUARD RESPONSE → ALERT INVESTIGATION',
+          },
+        ],
+      },
+    ];
     const level: LevelData = {
       id, name, world, difficulty: 3, width: w, height: h, layout: gridToLayout(grid),
       spawn, loot, exit, guards, cameras, levers, pressurePlates, doors, lasers,
+      powerCircuits, dominoRules,
       maxGhosts: 2, optimalGhosts: 2, timeLimitTicks: 3600, hint,
     };
     const r1 = findRunToGoal(level, [], { x: 2, y: 1 }, { stayUntilTick: 1200 });
@@ -1040,6 +1414,13 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
     });
   }
 
+  // Ensure last switch in World 4+ multi-ghost puzzles is a Domino Power Lever
+  // so players and ghosts trigger conditional Scenario A/B/C/D chain reactions!
+  if (world >= 4 && switchPlan.length >= 2) {
+    const lastIdx = switchPlan.length - 1;
+    switchPlan[lastIdx].kind = 'lever';
+  }
+
   switchPlan.forEach((sw, i) => {
     const sid = `S${i + 1}`;
     if (sw.kind === 'plate') {
@@ -1192,43 +1573,342 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
   }
 
   const worldHints = [
-    'Coordinate ghosts and avoid patrolling guards.',
-    'Time your movement between camera sweeps and hold plates safely.',
-    'Wait for laser cycles or trigger switch bypasses before crossing.',
-    'Plan all three runs before executing multi-wing switches.',
-    'Layer ghost timelines to clear interconnected locks.',
-    'Keep ghosts sheltered out of camera and guard sightlines.',
-    'Hold entry doors open for later ghosts to reach deeper switches.',
-    'Navigate multi-guard crossfire across large vault corridors.',
-    'Synchronize up to four past selves under heavy surveillance.',
+    'Coordinate ghosts and trigger Domino switches while avoiding patrolling guards.',
+    'Flip power switches to reconfigure cameras and open gates between sweeps.',
+    'Trigger Domino relays to cut laser grids or route power past cycling beams.',
+    'Hold prerequisite plates with ghosts before flipping the main Domino lever.',
+    'Different plate combinations route power to different vault circuits.',
+    'Keep ghosts sheltered on plates while your final Domino lever clears the path.',
+    'Watch for circuit overload traps when triggers are fired out of sequence.',
+    'Layer multi-circuit Domino cascades across guards, cameras, and lasers.',
+    'Synchronize up to four past selves through state-dependent Domino circuits.',
     id === 100
-      ? 'Chronos Vault Prime: Coordinate all four ghosts to unlock the final vault.'
-      : 'Synthesize every stealth and time-loop skill to breach the Final Heist.',
+      ? 'Chronos Vault Prime: Hold all relay plates and fire the Master Domino Lever to breach the final vault.'
+      : 'Synthesize every stealth, ghost, and Domino Protocol skill to clear the Final Heist.',
   ];
   hint = worldHints[world - 1];
 
-  const buildCandidateLevel = (): LevelData => ({
-    id,
-    name,
-    world,
-    difficulty,
-    width: w,
-    height: h,
-    layout: gridToLayout(grid),
-    spawn,
-    loot,
-    exit,
-    guards,
-    cameras,
-    levers,
-    pressurePlates,
-    doors,
-    lasers,
-    maxGhosts,
-    optimalGhosts: switchPlan.length,
-    timeLimitTicks: 3600,
-    hint,
-  });
+  const powerNodePos = { x: 2, y: spawn.y };
+  setFloor(grid, powerNodePos.x, powerNodePos.y);
+
+  const buildDominoData = (): {
+    powerCircuits: PowerCircuitConfig[];
+    dominoRules: DominoRule[];
+  } => {
+    const powerCircuits: PowerCircuitConfig[] = [
+      {
+        id: 'MAIN_BUS',
+        label: 'Vault Main Bus',
+        initialPowered: false,
+        initialRoute: 'STANDBY',
+        nodePos: powerNodePos,
+      },
+    ];
+    if (world >= 5) {
+      powerCircuits.push({
+        id: 'SEC_BUS',
+        label: 'Security Sub-Circuit',
+        initialPowered: true,
+        initialRoute: 'ALERT_GRID',
+      });
+    }
+
+    const dominoRules: DominoRule[] = [];
+    const primaryIdx = switchPlan.length - 1;
+    const primaryId = `S${primaryIdx + 1}`;
+    const primaryIsLever = switchPlan[primaryIdx]?.kind === 'lever';
+    const primaryTriggerType = primaryIsLever ? 'LEVER_ACTIVATED' : 'PLATE_PRESSED';
+    const plateIds = switchPlan
+      .map((s, i) => ({ s, id: `S${i + 1}`, i }))
+      .filter((item) => item.s.kind === 'plate' && item.i < primaryIdx)
+      .map((item) => item.id);
+
+    const doorMain = doors[doors.length - 1];
+    const camMain = cameras[0];
+    const laserMain = lasers[0];
+    const guardMain = guards[0];
+
+    // Primary Optimal Chain Reaction (fires when prerequisite plates are active)
+    const optimalConsequences: DominoConsequence[] = [
+      {
+        system: 'POWER',
+        targetId: 'MAIN_BUS',
+        operation: 'SET_ROUTE',
+        route: 'MAIN_VAULT',
+        notification: 'POWER ROUTED → MAIN VAULT',
+        emitTrigger: { type: 'CIRCUIT_POWERED', sourceId: 'MAIN_BUS' },
+      },
+    ];
+    if (world >= 5) {
+      optimalConsequences.push({
+        system: 'POWER',
+        targetId: 'SEC_BUS',
+        operation: 'POWER_OFF',
+        route: 'STANDBY',
+        notification: 'SECURITY CIRCUIT → STANDBY',
+      });
+    }
+    if (doorMain) {
+      optimalConsequences.push({
+        system: 'DOOR',
+        targetId: doorMain.id,
+        operation: 'OPEN',
+        notification: 'SECURITY DOOR → UNLOCKED',
+      });
+    }
+    if (laserMain) {
+      optimalConsequences.push({
+        system: 'LASER',
+        targetId: laserMain.id,
+        operation: 'DEACTIVATE',
+        notification: 'LASER GRID → DEACTIVATED',
+      });
+    }
+    if (camMain) {
+      optimalConsequences.push({
+        system: 'CAMERA',
+        targetId: camMain.id,
+        operation: 'ROTATE',
+        angleDeg: -20,
+        sweepAngleDeg: 30,
+        notification: 'CAMERA NETWORK → RECONFIGURED',
+      });
+    }
+    if (guardMain) {
+      optimalConsequences.push({
+        system: 'GUARD',
+        targetId: guardMain.id,
+        operation: 'INVESTIGATE',
+        investigatePos: { x: guardMain.waypoints[0].x, y: guardMain.waypoints[0].y },
+        durationTicks: 180,
+        notification: 'GUARD RESPONSE → INVESTIGATING',
+      });
+    }
+
+    dominoRules.push({
+      id: `L${id}_DOMINO_OPTIMAL`,
+      trigger: { type: primaryTriggerType, sourceId: primaryId },
+      conditions: [
+        ...plateIds.map((pid) => ({ kind: 'PLATE_ACTIVE' as const, id: pid })),
+        { kind: 'CIRCUIT_NOT_OVERLOADED', id: 'MAIN_BUS' },
+      ],
+      consequences: optimalConsequences,
+    });
+
+    // Conditional Scenario Branches for Worlds 4-10 (when lever fires without all plates active)
+    if (world >= 4 && primaryIsLever && plateIds.length >= 1) {
+      const pA = plateIds[0];
+      const pB = plateIds[1];
+
+      if (pB) {
+        // Scenario A: Plate A active, Plate B inactive -> partial route + laser surge + guard lure
+        const scenACons: DominoConsequence[] = [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'NORTH_CONDUIT',
+            notification: 'POWER ROUTED → NORTH CONDUIT',
+          },
+        ];
+        if (laserMain) {
+          scenACons.push({
+            system: 'LASER',
+            targetId: laserMain.id,
+            operation: 'ACTIVATE',
+            notification: 'LASER GRID → ACTIVATED',
+          });
+        }
+        if (camMain) {
+          scenACons.push({
+            system: 'CAMERA',
+            targetId: camMain.id,
+            operation: 'BACKUP_SWEEP',
+            notification: 'CAMERA NETWORK → BACKUP SURVEILLANCE',
+          });
+        }
+        if (guardMain) {
+          scenACons.push({
+            system: 'GUARD',
+            targetId: guardMain.id,
+            operation: 'INVESTIGATE',
+            investigatePos: {
+              x: guardMain.waypoints[1]?.x ?? guardMain.waypoints[0].x,
+              y: guardMain.waypoints[1]?.y ?? guardMain.waypoints[0].y,
+            },
+            durationTicks: 210,
+            notification: 'GUARD RESPONSE → INVESTIGATING',
+          });
+        }
+        dominoRules.push({
+          id: `L${id}_SCENARIO_A`,
+          trigger: { type: 'LEVER_ACTIVATED', sourceId: primaryId },
+          conditions: [
+            { kind: 'PLATE_ACTIVE', id: pA },
+            { kind: 'PLATE_INACTIVE', id: pB },
+            { kind: 'CIRCUIT_NOT_OVERLOADED', id: 'MAIN_BUS' },
+          ],
+          consequences: scenACons,
+        });
+
+        // Scenario B: Plate B active, Plate A inactive -> secondary circuit + camera rotation
+        const scenBCons: DominoConsequence[] = [
+          {
+            system: 'POWER',
+            targetId: world >= 5 ? 'SEC_BUS' : 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'SECONDARY_CIRCUIT',
+            notification: 'POWER ROUTED → SECONDARY CIRCUIT',
+          },
+        ];
+        if (laserMain) {
+          scenBCons.push({
+            system: 'LASER',
+            targetId: laserMain.id,
+            operation: 'DEACTIVATE',
+            notification: 'LASER GRID → DEACTIVATED',
+          });
+        }
+        if (camMain) {
+          scenBCons.push({
+            system: 'CAMERA',
+            targetId: camMain.id,
+            operation: 'ROTATE',
+            angleDeg: 180,
+            notification: 'CAMERA NETWORK → OPPOSITE CORRIDOR',
+          });
+        }
+        if (doors[0]) {
+          scenBCons.push({
+            system: 'DOOR',
+            targetId: doors[0].id,
+            operation: 'CLOSE',
+            notification: 'OUTER DOOR → SEALED',
+          });
+        }
+        dominoRules.push({
+          id: `L${id}_SCENARIO_B`,
+          trigger: { type: 'LEVER_ACTIVATED', sourceId: primaryId },
+          conditions: [
+            { kind: 'PLATE_INACTIVE', id: pA },
+            { kind: 'PLATE_ACTIVE', id: pB },
+            { kind: 'CIRCUIT_NOT_OVERLOADED', id: 'MAIN_BUS' },
+          ],
+          consequences: scenBCons,
+        });
+      }
+
+      // Scenario D: Neither plate active -> Emergency Overload + Security Alert!
+      const scenDCons: DominoConsequence[] = [
+        {
+          system: 'POWER',
+          targetId: 'MAIN_BUS',
+          operation: 'OVERLOAD',
+          notification: 'EMERGENCY POWER → CIRCUIT OVERLOAD',
+        },
+      ];
+      if (laserMain) {
+        scenDCons.push({
+          system: 'LASER',
+          targetId: laserMain.id,
+          operation: 'ACTIVATE',
+          notification: 'LASER GRID → EMERGENCY ACTIVE',
+        });
+      }
+      if (camMain) {
+        scenDCons.push({
+          system: 'CAMERA',
+          targetId: camMain.id,
+          operation: 'BACKUP_SWEEP',
+          notification: 'CAMERA NETWORK → ALERT SWEEP',
+        });
+      }
+      if (guardMain) {
+        scenDCons.push({
+          system: 'GUARD',
+          targetId: guardMain.id,
+          operation: 'INVESTIGATE',
+          investigatePos: {
+            x: switchPlan[primaryIdx].pos.x,
+            y: switchPlan[primaryIdx].pos.y,
+          },
+          durationTicks: 240,
+          notification: 'GUARD RESPONSE → INVESTIGATING BREACH',
+        });
+      }
+      dominoRules.push({
+        id: `L${id}_SCENARIO_D_OVERLOAD`,
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: primaryId },
+        conditions: pB
+          ? [
+              { kind: 'PLATE_INACTIVE', id: pA },
+              { kind: 'PLATE_INACTIVE', id: pB },
+            ]
+          : [{ kind: 'PLATE_INACTIVE', id: pA }],
+        consequences: scenDCons,
+      });
+    }
+
+    // Also ensure World 2-3 cascading reaction on secondary entities when MAIN_BUS powers on
+    if (world < 4 && (cameras[1] || lasers[0])) {
+      const cascadeCons: DominoConsequence[] = [];
+      if (cameras[1]) {
+        cascadeCons.push({
+          system: 'CAMERA',
+          targetId: cameras[1].id,
+          operation: 'ROTATE',
+          angleDeg: 0,
+          sweepAngleDeg: 25,
+          notification: 'AUX CAMERA → SHIFTED',
+        });
+      }
+      if (lasers[0]) {
+        cascadeCons.push({
+          system: 'LASER',
+          targetId: lasers[0].id,
+          operation: 'DEACTIVATE',
+          notification: 'LASER GRID → POWER BYPASSED',
+        });
+      }
+      if (cascadeCons.length > 0) {
+        dominoRules.push({
+          id: `L${id}_BUS_CASCADE`,
+          trigger: { type: 'CIRCUIT_POWERED', sourceId: 'MAIN_BUS' },
+          consequences: cascadeCons,
+        });
+      }
+    }
+
+    return { powerCircuits, dominoRules };
+  };
+
+  const buildCandidateLevel = (): LevelData => {
+    const { powerCircuits, dominoRules } = buildDominoData();
+    return {
+      id,
+      name,
+      world,
+      difficulty,
+      width: w,
+      height: h,
+      layout: gridToLayout(grid),
+      spawn,
+      loot,
+      exit,
+      guards,
+      cameras,
+      levers,
+      pressurePlates,
+      doors,
+      lasers,
+      powerCircuits,
+      dominoRules,
+      maxGhosts,
+      optimalGhosts: switchPlan.length,
+      timeLimitTicks: 3600,
+      hint,
+    };
+  };
 
   // Iteratively verify with real 60 Hz BFS solver; relax any conflicting hazard if a switch alcove is overly suppressed
   for (let attempt = 0; attempt < 9; attempt++) {
@@ -1240,8 +1920,8 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
       const sw = switchPlan[sIdx];
       const r = findRunToGoal(level, runs, sw.pos, {
         interactAtGoal: sw.kind === 'lever',
-        stayUntilTick: sw.kind === 'plate' ? 900 : undefined,
-        maxTicks: 720,
+        stayUntilTick: sw.kind === 'plate' ? 1500 : undefined,
+        maxTicks: 800,
       });
       if (!r) {
         solvedAllSwitches = false;
@@ -1253,7 +1933,7 @@ function buildLevel(id: number): { level: LevelData; solution: RecordedRun[] } {
     if (solvedAllSwitches) {
       const finalRun = findRunToGoal(level, runs, exit, {
         collectLootFirst: true,
-        maxTicks: 720,
+        maxTicks: 800,
       });
       if (finalRun) {
         runs.push(finalRun);

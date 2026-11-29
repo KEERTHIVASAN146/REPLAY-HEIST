@@ -72,8 +72,57 @@
     }
   ],
   "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    },
+    {
+      "id": "AUX_BUS",
+      "label": "Sensor Relay",
+      "initialPowered": true,
+      "initialRoute": "ACTIVE"
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L9_PLATE_CASCADE",
+      "trigger": {
+        "type": "PLATE_PRESSED",
+        "sourceId": "P1"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT"
+        },
+        {
+          "system": "POWER",
+          "targetId": "AUX_BUS",
+          "operation": "POWER_OFF",
+          "route": "BYPASSED",
+          "notification": "SENSOR RELAY → BYPASSED"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 2,
   "optimalGhosts": 1,
   "timeLimitTicks": 3600,
-  "hint": "Shelter Ghost 1 on the shielded plate so the guard cannot derez them."
+  "hint": "Shelter Ghost 1 on the shielded plate to sustain the Domino circuit and open the east gate."
 }

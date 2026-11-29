@@ -79,6 +79,123 @@ export interface LaserConfig {
   disableLogic?: 'AND' | 'OR';
 }
 
+export type DominoSystemType =
+  | 'POWER'
+  | 'DOOR'
+  | 'LASER'
+  | 'CAMERA'
+  | 'GUARD'
+  | 'MECHANISM';
+
+export interface PowerCircuitConfig {
+  id: string;
+  label: string;
+  initialPowered: boolean;
+  initialRoute?: string;
+  nodePos?: Point;
+}
+
+export interface PowerCircuitState {
+  id: string;
+  label: string;
+  powered: boolean;
+  overloaded: boolean;
+  route: string;
+  nodePos: Point | null;
+  lastChangedTick: number;
+}
+
+export type DominoTriggerType =
+  | 'LEVER_ACTIVATED'
+  | 'LEVER_DEACTIVATED'
+  | 'PLATE_PRESSED'
+  | 'PLATE_RELEASED'
+  | 'CIRCUIT_POWERED'
+  | 'CIRCUIT_UNPOWERED'
+  | 'CIRCUIT_OVERLOADED'
+  | 'DOOR_OPENED'
+  | 'DOOR_CLOSED'
+  | 'LASER_ACTIVATED'
+  | 'LASER_DEACTIVATED';
+
+export interface DominoTrigger {
+  type: DominoTriggerType;
+  sourceId: string;
+}
+
+export type DominoCondition =
+  | { kind: 'PLATE_ACTIVE'; id: string }
+  | { kind: 'PLATE_INACTIVE'; id: string }
+  | { kind: 'LEVER_ACTIVE'; id: string }
+  | { kind: 'LEVER_INACTIVE'; id: string }
+  | { kind: 'CIRCUIT_POWERED'; id: string }
+  | { kind: 'CIRCUIT_UNPOWERED'; id: string }
+  | { kind: 'CIRCUIT_NOT_OVERLOADED'; id: string }
+  | { kind: 'DOOR_OPEN'; id: string }
+  | { kind: 'DOOR_CLOSED'; id: string }
+  | { kind: 'LASER_ACTIVE'; id: string }
+  | { kind: 'LASER_INACTIVE'; id: string }
+  | { kind: 'GHOST_COUNT_AT_LEAST'; count: number };
+
+export type DominoOperation =
+  | 'POWER_ON'
+  | 'POWER_OFF'
+  | 'SET_ROUTE'
+  | 'OVERLOAD'
+  | 'OPEN'
+  | 'CLOSE'
+  | 'LOCK'
+  | 'UNLOCK'
+  | 'ACTIVATE'
+  | 'DEACTIVATE'
+  | 'RESTORE_CYCLE'
+  | 'ROTATE'
+  | 'BACKUP_SWEEP'
+  | 'DISABLE'
+  | 'ENABLE'
+  | 'INVESTIGATE'
+  | 'REROUTE'
+  | 'RETURN_PATROL'
+  | 'LOCK_LEVER'
+  | 'UNLOCK_LEVER'
+  | 'FORCE_LEVER_ON'
+  | 'FORCE_LEVER_OFF';
+
+export interface DominoConsequence {
+  system: DominoSystemType;
+  targetId: string;
+  operation: DominoOperation;
+  route?: string;
+  angleDeg?: number;
+  sweepAngleDeg?: number;
+  sweepPeriodTicks?: number;
+  investigatePos?: Point;
+  durationTicks?: number;
+  waypoints?: GuardWaypoint[];
+  notification?: string;
+  emitTrigger?: DominoTrigger;
+}
+
+export interface DominoRule {
+  id: string;
+  trigger: DominoTrigger;
+  conditions?: DominoCondition[];
+  consequences: DominoConsequence[];
+}
+
+export interface DominoEvent {
+  id: string;
+  sourceAction: string;
+  triggeringEntity: string;
+  tick: number;
+  affectedSystem: DominoSystemType;
+  targetId: string;
+  previousState: string;
+  newState: string;
+  parentEventId: string | null;
+  label: string;
+}
+
 export interface LevelData {
   id: number;
   name: string;
@@ -96,6 +213,8 @@ export interface LevelData {
   pressurePlates: PressurePlateConfig[];
   doors: DoorConfig[];
   lasers: LaserConfig[];
+  powerCircuits?: PowerCircuitConfig[];
+  dominoRules?: DominoRule[];
   maxGhosts: number;
   optimalGhosts: number;
   timeLimitTicks: number;
@@ -182,17 +301,24 @@ export interface GuardState {
   facingAngleRad: number;
   visionRange: number;
   visionFovRad: number;
-  state: 'PATROL' | 'WAIT' | 'ALERT';
+  state: 'PATROL' | 'WAIT' | 'ALERT' | 'INVESTIGATE';
+  investigateTarget: Point | null;
+  investigateTimer: number;
+  activeWaypoints: GuardWaypoint[];
 }
 
 export interface CameraState {
   id: string;
   x: number;
   y: number;
+  baseAngleDeg: number;
+  sweepAngleDeg: number;
+  sweepPeriodTicks: number;
   currentAngleRad: number;
   fovRad: number;
   range: number;
   disabled: boolean;
+  dominoDisabled: boolean;
 }
 
 export interface LeverState {
@@ -200,6 +326,7 @@ export interface LeverState {
   x: number;
   y: number;
   active: boolean;
+  locked: boolean;
   mode: 'toggle' | 'timed';
   timer: number;
   durationTicks: number;
@@ -219,6 +346,8 @@ export interface DoorState {
   x: number;
   y: number;
   isOpen: boolean;
+  dominoOverride: 'OPEN' | 'CLOSED' | null;
+  locked: boolean;
   requiredIds: string[];
   logic: 'AND' | 'OR';
 }
@@ -228,6 +357,7 @@ export interface LaserState {
   cells: Point[];
   isActive: boolean;
   disabled: boolean;
+  dominoOverride: 'ON' | 'OFF' | null;
   cycleWarning: boolean;
 }
 
@@ -268,9 +398,12 @@ export interface SimulationState {
   pressurePlates: PressurePlateState[];
   doors: DoorState[];
   lasers: LaserState[];
+  powerCircuits: PowerCircuitState[];
   lootCollected: boolean;
   exitUnlocked: boolean;
   events: SimulationEvent[];
+  dominoEvents: DominoEvent[];
+  dominoHistory: DominoEvent[];
 }
 
 export interface ReplayPayload {

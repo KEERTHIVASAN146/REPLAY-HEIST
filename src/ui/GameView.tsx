@@ -21,6 +21,7 @@ import { AudioSystem } from '../systems/AudioSystem';
 import { computeRank } from '../systems/RankingSystem';
 import { generateReplayCode } from '../systems/ReplayCodeSystem';
 import type {
+  DominoEvent,
   FailureReason,
   GameSettings,
   LevelCompletionRecord,
@@ -83,10 +84,19 @@ interface HudSnapshot {
   exitUnlocked: boolean;
   nearLever: boolean;
   nearLeverActive: boolean;
+  nearLeverLocked: boolean;
   ghostAliveFlags: boolean[];
   ghostDerezTicks: (number | null)[];
   camerasActive: number;
   lasersActive: number;
+  powerRoutes: {
+    id: string;
+    label: string;
+    route: string;
+    powered: boolean;
+    overloaded: boolean;
+  }[];
+  recentDominoEvents: DominoEvent[];
 }
 
 export const GameView: React.FC<GameViewProps> = ({
@@ -149,10 +159,13 @@ export const GameView: React.FC<GameViewProps> = ({
     exitUnlocked: false,
     nearLever: false,
     nearLeverActive: false,
+    nearLeverLocked: false,
     ghostAliveFlags: [],
     ghostDerezTicks: [],
     camerasActive: level.cameras.length,
     lasersActive: 0,
+    powerRoutes: [],
+    recentDominoEvents: [],
   });
 
   // Track latest state in refs for FixedTimestep callbacks
@@ -182,14 +195,20 @@ export const GameView: React.FC<GameViewProps> = ({
     const py = s.player.y;
     let nearLever = false;
     let nearLeverActive = false;
+    let nearLeverLocked = false;
     for (let i = 0; i < s.levers.length; i++) {
       const l = s.levers[i];
       if (Math.abs(l.x - px) + Math.abs(l.y - py) <= 1) {
         nearLever = true;
         nearLeverActive = l.active;
+        nearLeverLocked = l.locked;
         break;
       }
     }
+    const recentDominoEvents = s.dominoHistory
+      .filter((ev) => s.tick - ev.tick <= 210)
+      .slice(-5);
+
     setHud({
       tick: s.tick,
       timeLimitTicks: s.timeLimitTicks,
@@ -197,10 +216,19 @@ export const GameView: React.FC<GameViewProps> = ({
       exitUnlocked: s.exitUnlocked,
       nearLever,
       nearLeverActive,
+      nearLeverLocked,
       ghostAliveFlags: s.ghosts.map((g) => g.alive),
       ghostDerezTicks: s.ghosts.map((g) => g.derezzedAtTick),
       camerasActive: s.cameras.filter((c) => !c.disabled).length,
       lasersActive: s.lasers.filter((l) => l.isActive && !l.disabled).length,
+      powerRoutes: s.powerCircuits.map((c) => ({
+        id: c.id,
+        label: c.label,
+        route: c.route,
+        powered: c.powered,
+        overloaded: c.overloaded,
+      })),
+      recentDominoEvents,
     });
   }, []);
 
@@ -372,7 +400,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   interactPressed: events.interactPressed,
                 }
           );
-          AudioSystem.processEvents(nextState.events);
+          AudioSystem.processEvents(nextState.events, nextState.dominoEvents);
 
           if (nextState.phase === 'WON') {
             syncHudFromSim(sim);
@@ -447,7 +475,11 @@ export const GameView: React.FC<GameViewProps> = ({
         }
 
         hudTickCounter++;
-        if (hudTickCounter % 3 === 0 || sim.state.events.length > 0) {
+        if (
+          hudTickCounter % 3 === 0 ||
+          sim.state.events.length > 0 ||
+          sim.state.dominoEvents.length > 0
+        ) {
           syncHudFromSim(sim);
         }
       },
@@ -666,8 +698,10 @@ export const GameView: React.FC<GameViewProps> = ({
             Objective: {objectiveText}
           </span>
           {hud.nearLever && (
-            <span className="text-cyan-300 font-mono">
-              · Press [E] to {hud.nearLeverActive ? 'Deactivate' : 'Activate'} Lever
+            <span className={`font-mono ${hud.nearLeverLocked ? 'text-red-400' : 'text-cyan-300'}`}>
+              {hud.nearLeverLocked
+                ? '· Mechanism Locked by Power Network'
+                : `· Press [E] to ${hud.nearLeverActive ? 'Deactivate' : 'Activate'} Lever`}
             </span>
           )}
           {!hud.nearLever && level.hint && (
@@ -677,8 +711,8 @@ export const GameView: React.FC<GameViewProps> = ({
           )}
         </div>
 
-        {/* Active Ghost Slots & Timeline Indicator */}
-        <div className="flex items-center gap-3">
+        {/* Active Ghost Slots, Power Bus & Security Readout */}
+        <div className="flex items-center gap-3 flex-wrap">
           {ghostRuns.map((run, idx) => {
             const alive = hud.ghostAliveFlags[idx] ?? true;
             const derezTick = hud.ghostDerezTicks[idx];
@@ -692,10 +726,21 @@ export const GameView: React.FC<GameViewProps> = ({
                 }`}
               >
                 G{idx + 1} · {(run.endTick / 60).toFixed(1)}s
-                {!alive && derezTick !== null ? ` (Derezzed)` : ''}
+                {!alive && derezTick !== null ? ' (Derezzed)' : ''}
               </div>
             );
           })}
+          {hud.powerRoutes.length > 0 && (
+            <span className="text-[11px] font-mono tabular-nums text-[#94A3B8]">
+              {hud.powerRoutes
+                .map((p) =>
+                  p.overloaded
+                    ? `${p.id}: OVERLOAD`
+                    : `${p.id}: ${p.powered ? p.route : 'OFF'}`
+                )
+                .join(' · ')}
+            </span>
+          )}
           <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
             Cam {hud.camerasActive} · Lasers {hud.lasersActive}
           </span>
@@ -710,6 +755,29 @@ export const GameView: React.FC<GameViewProps> = ({
         {rewindBanner && (
           <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg bg-[#131C31]/95 border border-cyan-400/60 text-xs font-mono text-cyan-300 shadow-lg">
             {rewindBanner}
+          </div>
+        )}
+
+        {/* Domino Chain-Reaction Event Feed */}
+        {hud.recentDominoEvents.length > 0 && (
+          <div className="pointer-events-none absolute top-3 right-3 max-w-xs w-full bg-[#0F172A]/90 border border-[#2A3950] rounded-lg px-3 py-2 space-y-1 shadow-lg">
+            <div className="text-[10px] font-mono tracking-wider uppercase text-[#64748B]">
+              Domino Protocol Cascade
+            </div>
+            {hud.recentDominoEvents.map((ev) => (
+              <div
+                key={ev.id}
+                className={`text-[11px] font-mono truncate ${
+                  ev.newState === 'OVERLOADED' || ev.newState === 'LOCKED'
+                    ? 'text-red-300'
+                    : ev.affectedSystem === 'GUARD'
+                      ? 'text-amber-300'
+                      : 'text-cyan-300'
+                } ${ev.parentEventId ? 'pl-2.5 text-[#CBD5E1]' : 'font-semibold'}`}
+              >
+                {ev.parentEventId ? `↳ ${ev.label}` : ev.label}
+              </div>
+            ))}
           </div>
         )}
 

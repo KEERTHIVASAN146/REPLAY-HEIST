@@ -80,6 +80,25 @@ export class BlueprintRenderer {
       }
     }
 
+    for (let i = 0; i < state.dominoEvents.length; i++) {
+      const dev = state.dominoEvents[i];
+      if (dev.affectedSystem === 'POWER') {
+        const c = state.powerCircuits.find((p) => p.id === dev.targetId);
+        if (c?.nodePos) {
+          this.spawnPulse(
+            c.nodePos.x,
+            c.nodePos.y,
+            dev.newState === 'OVERLOADED' ? '#EF4444' : '#22D3EE'
+          );
+        }
+      } else if (dev.affectedSystem === 'GUARD') {
+        const g = state.guards.find((item) => item.id === dev.targetId);
+        if (g?.investigateTarget) {
+          this.spawnPulse(g.investigateTarget.x, g.investigateTarget.y, '#F59E0B');
+        }
+      }
+    }
+
     // Update particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -379,6 +398,61 @@ export class BlueprintRenderer {
     for (const c of level.cameras) {
       targetCenters.set(c.id, { x: c.x + 0.5, y: c.y + 0.5 });
     }
+    for (const lv of level.levers) {
+      targetCenters.set(lv.id, { x: lv.x + 0.5, y: lv.y + 0.5 });
+    }
+    for (const pl of level.pressurePlates) {
+      targetCenters.set(pl.id, { x: pl.x + 0.5, y: pl.y + 0.5 });
+    }
+    for (const pc of state.powerCircuits) {
+      if (pc.nodePos) {
+        targetCenters.set(pc.id, { x: pc.nodePos.x + 0.5, y: pc.nodePos.y + 0.5 });
+      }
+    }
+
+    const drawOrthoWire = (
+      sx: number,
+      sy: number,
+      dx: number,
+      dy: number,
+      strokeStyle: string,
+      lineWidth: number,
+      dashed: boolean,
+      pulseProgress: number | null
+    ) => {
+      ctx.save();
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.setLineDash(dashed ? [4, 4] : []);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(dx, sy);
+      ctx.lineTo(dx, dy);
+      ctx.stroke();
+
+      if (pulseProgress !== null && pulseProgress >= 0 && pulseProgress <= 1) {
+        const horizLen = Math.abs(dx - sx);
+        const vertLen = Math.abs(dy - sy);
+        const totalLen = horizLen + vertLen;
+        if (totalLen > 1) {
+          const dist = pulseProgress * totalLen;
+          const px =
+            dist <= horizLen
+              ? sx + Math.sign(dx - sx) * dist
+              : dx;
+          const py =
+            dist <= horizLen
+              ? sy
+              : sy + Math.sign(dy - sy) * (dist - horizLen);
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#67E8F9';
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
 
     const drawWire = (
       fromX: number,
@@ -389,21 +463,16 @@ export class BlueprintRenderer {
       for (const tid of targetIds) {
         const dest = targetCenters.get(tid);
         if (!dest) continue;
-        const sx = (fromX + 0.5) * tileSize;
-        const sy = (fromY + 0.5) * tileSize;
-        const dx = dest.x * tileSize;
-        const dy = dest.y * tileSize;
-
-        ctx.save();
-        ctx.strokeStyle = active ? 'rgba(34, 211, 238, 0.42)' : 'rgba(71, 85, 105, 0.35)';
-        ctx.lineWidth = active ? 1.5 : 1;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(dx, sy);
-        ctx.lineTo(dx, dy);
-        ctx.stroke();
-        ctx.restore();
+        drawOrthoWire(
+          (fromX + 0.5) * tileSize,
+          (fromY + 0.5) * tileSize,
+          dest.x * tileSize,
+          dest.y * tileSize,
+          active ? 'rgba(34, 211, 238, 0.42)' : 'rgba(71, 85, 105, 0.35)',
+          active ? 1.5 : 1,
+          true,
+          null
+        );
       }
     };
 
@@ -412,6 +481,130 @@ export class BlueprintRenderer {
     }
     for (const p of state.pressurePlates) {
       drawWire(p.x, p.y, p.targetIds, p.pressed);
+    }
+
+    // Domino Power Network conduits & traveling signal pulses
+    if (level.dominoRules && level.dominoRules.length > 0) {
+      const drawnPairs = new Set<string>();
+      const primaryNode = state.powerCircuits.find((c) => c.nodePos)?.nodePos ?? null;
+
+      for (const rule of level.dominoRules) {
+        const src =
+          rule.trigger.sourceId !== '*'
+            ? targetCenters.get(rule.trigger.sourceId)
+            : primaryNode
+              ? { x: primaryNode.x + 0.5, y: primaryNode.y + 0.5 }
+              : undefined;
+        if (!src) continue;
+
+        for (const cons of rule.consequences) {
+          let dest = targetCenters.get(cons.targetId);
+          if (!dest && cons.investigatePos) {
+            dest = { x: cons.investigatePos.x + 0.5, y: cons.investigatePos.y + 0.5 };
+          }
+          if (!dest) continue;
+
+          const pairKey = `${src.x},${src.y}->${dest.x},${dest.y}`;
+          if (drawnPairs.has(pairKey)) continue;
+          drawnPairs.add(pairKey);
+
+          const recentEv = [...state.dominoHistory]
+            .reverse()
+            .find(
+              (ev) =>
+                ev.targetId === cons.targetId &&
+                state.tick - ev.tick >= 0 &&
+                state.tick - ev.tick < 45
+            );
+          const pulse = recentEv ? (state.tick - recentEv.tick) / 45 : null;
+
+          const circuit =
+            cons.system === 'POWER'
+              ? state.powerCircuits.find((c) => c.id === cons.targetId)
+              : state.powerCircuits[0];
+
+          const isOverloaded = Boolean(circuit?.overloaded);
+          const isLit = pulse !== null || Boolean(circuit?.powered && !circuit.overloaded);
+
+          const strokeColor = isOverloaded
+            ? 'rgba(239, 68, 68, 0.55)'
+            : pulse !== null
+              ? 'rgba(34, 211, 238, 0.78)'
+              : isLit
+                ? 'rgba(245, 158, 11, 0.34)'
+                : 'rgba(51, 65, 85, 0.42)';
+
+          drawOrthoWire(
+            src.x * tileSize,
+            src.y * tileSize,
+            dest.x * tileSize,
+            dest.y * tileSize,
+            strokeColor,
+            pulse !== null ? 2 : 1.25,
+            !isLit || isOverloaded,
+            pulse
+          );
+        }
+      }
+    }
+
+    // Power circuit junction nodes on floor
+    for (const circuit of state.powerCircuits) {
+      if (!circuit.nodePos) continue;
+      const cx = (circuit.nodePos.x + 0.5) * tileSize;
+      const cy = (circuit.nodePos.y + 0.5) * tileSize;
+      const r = tileSize * 0.24;
+
+      ctx.save();
+      ctx.fillStyle = circuit.overloaded
+        ? 'rgba(239, 68, 68, 0.2)'
+        : circuit.powered
+          ? 'rgba(34, 211, 238, 0.16)'
+          : 'rgba(30, 41, 59, 0.75)';
+      ctx.strokeStyle = circuit.overloaded
+        ? '#EF4444'
+        : circuit.powered
+          ? '#22D3EE'
+          : '#475569';
+      ctx.lineWidth = 1.5;
+
+      // Octagonal/diamond relay housing
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '700 8px "JetBrains Mono", monospace';
+      ctx.fillStyle = circuit.overloaded
+        ? '#FCA5A5'
+        : circuit.powered
+          ? '#67E8F9'
+          : '#64748B';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(circuit.overloaded ? 'OVL' : 'PWR', cx, cy);
+      ctx.restore();
+    }
+
+    // Guard investigation disturbance beacons
+    for (const g of state.guards) {
+      if (g.state === 'INVESTIGATE' && g.investigateTarget) {
+        const tx = (g.investigateTarget.x + 0.5) * tileSize;
+        const ty = (g.investigateTarget.y + 0.5) * tileSize;
+        const pulseR = tileSize * (0.28 + Math.sin(state.tick * 0.2) * 0.06);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 2]);
+        ctx.beginPath();
+        ctx.arc(tx, ty, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 
@@ -458,8 +651,8 @@ export class BlueprintRenderer {
 
       ctx.save();
       // Base housing
-      ctx.fillStyle = '#1E293B';
-      ctx.strokeStyle = l.active ? '#22D3EE' : '#F59E0B';
+      ctx.fillStyle = l.locked ? '#3B1923' : '#1E293B';
+      ctx.strokeStyle = l.locked ? '#EF4444' : l.active ? '#22D3EE' : '#F59E0B';
       ctx.lineWidth = 1.75;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -468,7 +661,7 @@ export class BlueprintRenderer {
 
       // Lever arm
       const angle = l.active ? -Math.PI / 4 : (-3 * Math.PI) / 4;
-      ctx.strokeStyle = l.active ? '#67E8F9' : '#FBBF24';
+      ctx.strokeStyle = l.locked ? '#FCA5A5' : l.active ? '#67E8F9' : '#FBBF24';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
@@ -507,14 +700,14 @@ export class BlueprintRenderer {
         ctx.setLineDash([3, 3]);
         ctx.strokeRect(x + 3, y + 3, tileSize - 6, tileSize - 6);
       } else {
-        ctx.fillStyle = '#2D3A52';
+        ctx.fillStyle = d.locked ? '#3A1F2B' : '#2D3A52';
         ctx.fillRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
-        ctx.strokeStyle = '#F59E0B';
+        ctx.strokeStyle = d.locked ? '#EF4444' : '#F59E0B';
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 2, y + 2, tileSize - 4, tileSize - 4);
 
         // Lock bars
-        ctx.strokeStyle = '#94A3B8';
+        ctx.strokeStyle = d.locked ? '#FCA5A5' : '#94A3B8';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x + 6, y + tileSize * 0.5);
@@ -648,8 +841,12 @@ export class BlueprintRenderer {
         g.facingAngleRad,
         g.visionFovRad,
         g.visionRange,
-        g.state === 'ALERT' ? 'rgba(245, 158, 11, 0.24)' : 'rgba(239, 68, 68, 0.2)',
-        g.state === 'ALERT' ? 'rgba(251, 191, 36, 0.6)' : 'rgba(239, 68, 68, 0.55)'
+        g.state === 'ALERT' || g.state === 'INVESTIGATE'
+          ? 'rgba(245, 158, 11, 0.22)'
+          : 'rgba(239, 68, 68, 0.2)',
+        g.state === 'ALERT' || g.state === 'INVESTIGATE'
+          ? 'rgba(251, 191, 36, 0.6)'
+          : 'rgba(239, 68, 68, 0.55)'
       );
     }
   }
@@ -764,8 +961,13 @@ export class BlueprintRenderer {
     ctx.translate(cx, cy);
     ctx.rotate(guard.facingAngleRad);
 
-    ctx.fillStyle = guard.state === 'ALERT' ? '#F59E0B' : '#DC2626';
-    ctx.strokeStyle = '#FCA5A5';
+    ctx.fillStyle =
+      guard.state === 'ALERT'
+        ? '#F59E0B'
+        : guard.state === 'INVESTIGATE'
+          ? '#D97706'
+          : '#DC2626';
+    ctx.strokeStyle = guard.state === 'INVESTIGATE' ? '#FDE68A' : '#FCA5A5';
     ctx.lineWidth = 1.75;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -781,6 +983,16 @@ export class BlueprintRenderer {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+
+    if (guard.state === 'INVESTIGATE') {
+      ctx.save();
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#FCD34D';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('?', cx, cy - r - 2);
+      ctx.restore();
+    }
   }
 
   private drawGhost(

@@ -104,8 +104,77 @@
     }
   ],
   "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Main Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 5
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L20_DOMINO_OPTIMAL",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": -20,
+          "sweepAngleDeg": 30,
+          "notification": "CAMERA NETWORK → RECONFIGURED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 8,
+            "y": 2
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 3,
   "optimalGhosts": 2,
   "timeLimitTicks": 3600,
-  "hint": "Time your movement between camera sweeps and hold plates safely."
+  "hint": "Flip power switches to reconfigure cameras and open gates between sweeps."
 }

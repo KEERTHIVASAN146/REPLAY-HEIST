@@ -73,8 +73,55 @@
     }
   ],
   "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "East Gate Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L8_DOMINO_LURE",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "L1"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → EAST GATE"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 6,
+            "y": 7
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING SOUTH"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 2,
   "optimalGhosts": 1,
   "timeLimitTicks": 3600,
-  "hint": "Send Ghost 1 to pull the north lever while avoiding the patrol guard."
+  "hint": "Send Ghost 1 to pull the north lever: power reroutes, the gate unlocks, and the guard investigates south."
 }

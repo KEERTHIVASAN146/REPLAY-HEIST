@@ -119,6 +119,10 @@ export function generateDailyChallenge(dateKey: string = getUtcDateKey()): Level
     },
   ];
 
+  // Ensure power junction node tile is open floor
+  const powerNodePos = { x: 3, y: 5 };
+  grid[powerNodePos.y][powerNodePos.x] = '.';
+
   const level: LevelData = {
     id: DAILY_LEVEL_ID,
     name: `Daily Vault · ${dateKey}`,
@@ -150,10 +154,99 @@ export function generateDailyChallenge(dateKey: string = getUtcDateKey()): Level
       { id: 'D2', x: innerX, y: door2Y, requiredIds: ['S3'], logic: 'AND' },
     ],
     lasers,
+    powerCircuits: [
+      {
+        id: 'MAIN_BUS',
+        label: 'Vault Power Grid',
+        initialPowered: false,
+        initialRoute: 'STANDBY',
+        nodePos: powerNodePos,
+      },
+    ],
+    dominoRules: [
+      {
+        id: 'DAILY_OPTIMAL_CASCADE',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'S3' },
+        conditions: [
+          { kind: 'PLATE_ACTIVE', id: 'S1' },
+          { kind: 'PLATE_ACTIVE', id: 'S2' },
+          { kind: 'CIRCUIT_NOT_OVERLOADED', id: 'MAIN_BUS' },
+        ],
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'SET_ROUTE',
+            route: 'MAIN_VAULT',
+            notification: 'POWER ROUTED → MAIN VAULT',
+          },
+          {
+            system: 'DOOR',
+            targetId: 'D2',
+            operation: 'OPEN',
+            notification: 'SECURITY DOOR → UNLOCKED',
+          },
+          {
+            system: 'LASER',
+            targetId: 'DLZ1',
+            operation: 'DEACTIVATE',
+            notification: 'LASER GRID → DEACTIVATED',
+          },
+          {
+            system: 'CAMERA',
+            targetId: 'DC1',
+            operation: 'ROTATE',
+            angleDeg: midSwitch.y === 1 ? -45 : 45,
+            notification: 'CAMERA NETWORK → RECONFIGURED',
+          },
+          {
+            system: 'GUARD',
+            targetId: 'DG2',
+            operation: 'INVESTIGATE',
+            investigatePos: { x: 10, y: 2 },
+            durationTicks: 240,
+            notification: 'GUARD RESPONSE → INVESTIGATING',
+          },
+        ],
+      },
+      {
+        id: 'DAILY_PARTIAL_OVERLOAD',
+        trigger: { type: 'LEVER_ACTIVATED', sourceId: 'S3' },
+        conditions: [{ kind: 'PLATE_INACTIVE', id: 'S1' }],
+        consequences: [
+          {
+            system: 'POWER',
+            targetId: 'MAIN_BUS',
+            operation: 'OVERLOAD',
+            notification: 'CIRCUIT OVERLOAD → EMERGENCY LOCK',
+          },
+          {
+            system: 'LASER',
+            targetId: 'DLZ1',
+            operation: 'ACTIVATE',
+            notification: 'LASER GRID → ACTIVATED',
+          },
+          {
+            system: 'CAMERA',
+            targetId: 'DC1',
+            operation: 'BACKUP_SWEEP',
+            notification: 'CAMERA NETWORK → BACKUP SURVEILLANCE',
+          },
+          {
+            system: 'GUARD',
+            targetId: 'DG1',
+            operation: 'INVESTIGATE',
+            investigatePos: { x: 5, y: 5 },
+            durationTicks: 240,
+            notification: 'GUARD RESPONSE → INVESTIGATING',
+          },
+        ],
+      },
+    ],
     maxGhosts: 3,
     optimalGhosts: 2,
     timeLimitTicks: 3600,
-    hint: 'Daily Seeded Heist: Hold both entry plates with ghosts, flip the inner lever, and evade surveillance.',
+    hint: 'Daily Seeded Heist: Hold both entry plates with ghosts, then trigger S3 to route power and unlock the inner vault.',
   };
 
   const validation = validateLevel(level);

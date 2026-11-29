@@ -54,8 +54,70 @@
     }
   ],
   "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Main Power Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 2
+      }
+    },
+    {
+      "id": "VAULT_RELAY",
+      "label": "Bulkhead Relay",
+      "initialPowered": false,
+      "initialRoute": "LOCKED"
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L3_POWER_ROUTE",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "L1"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "NORTH_CORRIDOR",
+          "notification": "POWER ROUTED → NORTH CORRIDOR",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        }
+      ]
+    },
+    {
+      "id": "L3_DOOR_CHAIN",
+      "trigger": {
+        "type": "CIRCUIT_POWERED",
+        "sourceId": "MAIN_BUS"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "VAULT_RELAY",
+          "operation": "POWER_ON",
+          "route": "UNLOCK_BUS",
+          "notification": "VAULT RELAY → ENERGIZED"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 2,
   "optimalGhosts": 0,
   "timeLimitTicks": 3600,
-  "hint": "Navigate the drafting corridors, flip the north switch, and extract the core."
+  "hint": "Navigate the drafting corridors, flip the north switch to route power, and extract the core."
 }

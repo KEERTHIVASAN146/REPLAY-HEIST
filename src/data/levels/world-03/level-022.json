@@ -113,8 +113,98 @@
       "phaseOffsetTicks": 37
     }
   ],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Main Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L22_DOMINO_OPTIMAL",
+      "trigger": {
+        "type": "PLATE_PRESSED",
+        "sourceId": "S2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "DEACTIVATE",
+          "notification": "LASER GRID → DEACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": -20,
+          "sweepAngleDeg": 30,
+          "notification": "CAMERA NETWORK → RECONFIGURED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 7,
+            "y": 2
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING"
+        }
+      ]
+    },
+    {
+      "id": "L22_BUS_CASCADE",
+      "trigger": {
+        "type": "CIRCUIT_POWERED",
+        "sourceId": "MAIN_BUS"
+      },
+      "consequences": [
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "DEACTIVATE",
+          "notification": "LASER GRID → POWER BYPASSED"
+        }
+      ]
+    }
+  ],
   "maxGhosts": 3,
   "optimalGhosts": 2,
   "timeLimitTicks": 3600,
-  "hint": "Wait for laser cycles or trigger switch bypasses before crossing."
+  "hint": "Trigger Domino relays to cut laser grids or route power past cycling beams."
 }

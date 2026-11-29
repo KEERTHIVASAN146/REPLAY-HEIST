@@ -150,7 +150,20 @@ class ProceduralAudioSystem {
     this.tone(210, 90, 0.28, 'triangle', 0.14, 0.16);
   }
 
-  public processEvents(events: SimulationEvent[]): void {
+  public playDominoCascade(isOverload: boolean): void {
+    if (isOverload) {
+      this.tone(440, 140, 0.22, 'sawtooth', 0.14, 0);
+      this.tone(220, 90, 0.24, 'square', 0.12, 0.1);
+    } else {
+      this.tone(330, 520, 0.08, 'sine', 0.09, 0);
+      this.tone(520, 740, 0.09, 'triangle', 0.08, 0.06);
+    }
+  }
+
+  public processEvents(
+    events: SimulationEvent[],
+    dominoEvents?: { newState: string }[]
+  ): void {
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
       switch (ev.type) {
@@ -202,6 +215,11 @@ class ProceduralAudioSystem {
           this.playVictory();
           break;
       }
+    }
+
+    if (dominoEvents && dominoEvents.length > 0) {
+      const hasOverload = dominoEvents.some((d) => d.newState === 'OVERLOADED');
+      this.playDominoCascade(hasOverload);
     }
   }
 }

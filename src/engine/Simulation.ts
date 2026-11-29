@@ -1,8 +1,17 @@
+import { DominoSystem } from '../systems/DominoSystem';
+import { InteractionSystem, type QueuedDominoInput } from '../systems/InteractionSystem';
+import { PowerNetworkSystem } from '../systems/PowerNetworkSystem';
+import {
+  GUARD_ALERT_PAUSE_TICKS,
+  LASER_WARN_TICKS,
+  SecuritySystem,
+} from '../systems/SecuritySystem';
 import type {
   ActionCode,
   ActorState,
   CameraState,
   Direction,
+  DominoEvent,
   DoorState,
   GuardState,
   LaserState,
@@ -18,14 +27,12 @@ import {
   directionToAngleRad,
   directionToDelta,
   isBlockedForMove,
-  isPointInVisionCone,
 } from './Grid';
 
 export const STEP_TICKS = 8; // 8 ticks at 60 Hz = 133.3ms per grid step
 export const STEP_MIDPOINT = 4;
 export const DEFAULT_TIME_LIMIT_TICKS = 3600; // 60 seconds
-export const LASER_WARN_TICKS = 30;
-export const GUARD_ALERT_PAUSE_TICKS = 24;
+export { GUARD_ALERT_PAUSE_TICKS, LASER_WARN_TICKS };
 
 function actionToDirection(code: ActionCode): Direction | null {
   switch (code) {
@@ -63,6 +70,8 @@ export class Simulation {
   public state: SimulationState;
   public currentRecording: RecordedAction[] = [];
 
+  private readonly dominoSystem: DominoSystem;
+  private pendingDominoTriggers: QueuedDominoInput[] = [];
   private ghostActionMaps: Map<number, ActionCode[]>[] = [];
   private primaryActionMap: Map<number, ActionCode[]> = new Map();
 
@@ -75,6 +84,7 @@ export class Simulation {
     this.ghostRuns = ghostRuns.slice(0, level.maxGhosts);
     this.replayPlaybackMode = options?.replayPlaybackMode ?? false;
     this.primaryPlaybackRun = options?.primaryPlaybackRun ?? null;
+    this.dominoSystem = new DominoSystem(level.dominoRules ?? []);
 
     this.ghostActionMaps = this.ghostRuns.map((run) => this.buildActionMap(run.actions));
     if (this.primaryPlaybackRun) {
@@ -142,6 +152,9 @@ export class Simulation {
         visionRange: g.visionRange ?? 4,
         visionFovRad: ((g.visionFovDeg ?? 70) * Math.PI) / 180,
         state: 'PATROL',
+        investigateTarget: null,
+        investigateTimer: 0,
+        activeWaypoints: g.waypoints.map((w) => ({ ...w })),
       };
     });
 
@@ -149,10 +162,14 @@ export class Simulation {
       id: c.id,
       x: c.x,
       y: c.y,
+      baseAngleDeg: c.baseAngleDeg,
+      sweepAngleDeg: c.sweepAngleDeg,
+      sweepPeriodTicks: c.sweepPeriodTicks,
       currentAngleRad: (c.baseAngleDeg * Math.PI) / 180,
       fovRad: (c.fovDeg * Math.PI) / 180,
       range: c.range,
       disabled: false,
+      dominoDisabled: false,
     }));
 
     const levers: LeverState[] = this.level.levers.map((l) => ({
@@ -160,6 +177,7 @@ export class Simulation {
       x: l.x,
       y: l.y,
       active: l.initialActive ?? false,
+      locked: false,
       mode: l.mode,
       timer: l.initialActive && l.mode === 'timed' ? l.durationTicks ?? 240 : 0,
       durationTicks: l.durationTicks ?? 240,
@@ -179,6 +197,8 @@ export class Simulation {
       x: d.x,
       y: d.y,
       isOpen: d.initialOpen ?? false,
+      dominoOverride: null,
+      locked: false,
       requiredIds: d.requiredIds,
       logic: d.logic,
     }));
@@ -188,11 +208,16 @@ export class Simulation {
       cells: l.cells,
       isActive: false,
       disabled: false,
+      dominoOverride: null,
       cycleWarning: false,
     }));
 
     const ghosts: ActorState[] = this.ghostRuns.map((_, idx) =>
       this.createActor(`G${idx + 1}`)
+    );
+
+    const powerCircuits = PowerNetworkSystem.createInitialCircuits(
+      this.level.powerCircuits ?? []
     );
 
     return {
@@ -208,21 +233,30 @@ export class Simulation {
       pressurePlates,
       doors,
       lasers,
+      powerCircuits,
       lootCollected: false,
       exitUnlocked: false,
       events: [],
+      dominoEvents: [],
+      dominoHistory: [],
     };
   }
 
-  public step(input?: { moveDir?: 'U' | 'D' | 'L' | 'R' | null; interactPressed?: boolean }): SimulationState {
+  public step(input?: {
+    moveDir?: 'U' | 'D' | 'L' | 'R' | null;
+    interactPressed?: boolean;
+  }): SimulationState {
     if (this.state.phase !== 'RUNNING') {
       this.state.events = [];
+      this.state.dominoEvents = [];
       return this.state;
     }
 
     const tick = this.state.tick;
     const events: SimulationEvent[] = [];
     this.state.events = events;
+    this.state.dominoEvents = [];
+    this.pendingDominoTriggers = [];
 
     // 1. Determine player commands for this tick
     let playerMove: Direction | null = null;
@@ -251,17 +285,7 @@ export class Simulation {
     }
 
     // 2. Advance timed levers before mechanism update
-    for (let i = 0; i < this.state.levers.length; i++) {
-      const lever = this.state.levers[i];
-      if (lever.mode === 'timed' && lever.active) {
-        lever.timer--;
-        if (lever.timer <= 0) {
-          lever.active = false;
-          lever.timer = 0;
-          events.push({ type: 'LEVER_OFF', x: lever.x, y: lever.y });
-        }
-      }
-    }
+    InteractionSystem.advanceTimedLevers(this.state, events, this.pendingDominoTriggers);
 
     // 3. Process Ghosts (replay exact tick actions)
     for (let gIdx = 0; gIdx < this.state.ghosts.length; gIdx++) {
@@ -271,7 +295,6 @@ export class Simulation {
       }
       const run = this.ghostRuns[gIdx];
       if (tick >= run.endTick && run.outcome === 'FAILED') {
-        // If ghost run ended due to detection/timeout at endTick, derez if still alive at endTick
         if (tick === run.endTick) {
           ghost.alive = false;
           ghost.derezzedAtTick = tick;
@@ -317,17 +340,21 @@ export class Simulation {
       }
     }
 
-    // 5. Evaluate pressure plates, doors, cameras, and lasers
+    // 5. Evaluate pressure plates, Domino Protocol chain reactions, doors, cameras, and lasers
     this.evaluateMechanisms(false, events);
 
     // 6. Advance camera sweeps
-    this.advanceCameras(tick);
+    SecuritySystem.advanceCameras(this.state, tick);
 
-    // 7. Advance guard patrols
-    this.advanceGuards();
+    // 7. Advance guard patrols & investigations
+    SecuritySystem.advanceGuards(this.level, this.state);
 
     // 8. Check Loot & Exit for Active Player
-    if (!this.state.lootCollected && this.state.player.x === this.level.loot.x && this.state.player.y === this.level.loot.y) {
+    if (
+      !this.state.lootCollected &&
+      this.state.player.x === this.level.loot.x &&
+      this.state.player.y === this.level.loot.y
+    ) {
       this.state.lootCollected = true;
       this.state.exitUnlocked = true;
       events.push({ type: 'LOOT_COLLECTED', x: this.level.loot.x, y: this.level.loot.y });
@@ -346,9 +373,9 @@ export class Simulation {
     }
 
     // 9. Check Security Detection (Guards, Cameras, Lasers)
-    this.checkSecurity(tick, events);
+    SecuritySystem.checkSecurity(this.level, this.state, tick, events);
 
-    // 10. Advance tick & check 60s time limit
+    // 10. Advance tick & check time limit
     this.state.tick = tick + 1;
     if (this.state.phase === 'RUNNING' && this.state.tick >= this.state.timeLimitTicks) {
       this.state.phase = 'FAILED';
@@ -370,14 +397,12 @@ export class Simulation {
     let movedDir: Direction | null = null;
     let interacted = false;
 
-    // Handle interaction
     if (interactPressed) {
       interacted = true;
       actor.lastInteractTick = tick;
-      this.tryInteract(actor, events);
+      InteractionSystem.tryInteract(actor, this.state, events, this.pendingDominoTriggers);
     }
 
-    // Advance ongoing movement step
     if (actor.moveTimer > 0) {
       actor.moveTimer--;
       if (actor.moveTimer === STEP_MIDPOINT) {
@@ -392,7 +417,6 @@ export class Simulation {
       }
     }
 
-    // Initiate new step if idle
     if (actor.moveTimer === 0 && moveDir) {
       actor.facing = moveDir;
       const { dx, dy } = directionToDelta(moveDir);
@@ -417,402 +441,120 @@ export class Simulation {
     return { movedDir, interacted };
   }
 
-  private tryInteract(actor: ActorState, events: SimulationEvent[]): void {
-    // Check current tile first, then orthogonally adjacent tiles
-    for (let i = 0; i < this.state.levers.length; i++) {
-      const lever = this.state.levers[i];
-      const dist = Math.abs(lever.x - actor.x) + Math.abs(lever.y - actor.y);
-      if (dist <= 1) {
-        if (lever.mode === 'toggle') {
-          lever.active = !lever.active;
-          events.push({
-            type: lever.active ? 'LEVER_ON' : 'LEVER_OFF',
-            x: lever.x,
-            y: lever.y,
-            actorId: actor.id,
-          });
-        } else {
-          lever.active = true;
-          lever.timer = lever.durationTicks;
-          events.push({
-            type: 'LEVER_ON',
-            x: lever.x,
-            y: lever.y,
-            actorId: actor.id,
-          });
-        }
-        break;
-      }
-    }
-  }
-
-  private isSwitchActive(switchId: string): boolean {
-    for (let i = 0; i < this.state.levers.length; i++) {
-      if (this.state.levers[i].id === switchId) {
-        return this.state.levers[i].active;
-      }
-    }
-    for (let i = 0; i < this.state.pressurePlates.length; i++) {
-      if (this.state.pressurePlates[i].id === switchId) {
-        return this.state.pressurePlates[i].pressed;
-      }
-    }
-    return false;
-  }
-
-  private evaluateCondition(ids: string[], logic: 'AND' | 'OR'): boolean {
-    if (ids.length === 0) {
-      return false;
-    }
-    if (logic === 'AND') {
-      for (let i = 0; i < ids.length; i++) {
-        if (!this.isSwitchActive(ids[i])) return false;
-      }
-      return true;
-    }
-    for (let i = 0; i < ids.length; i++) {
-      if (this.isSwitchActive(ids[i])) return true;
-    }
-    return false;
-  }
-
-  private hasOccupantAt(x: number, y: number): boolean {
-    if (this.state.player.alive && this.state.player.x === x && this.state.player.y === y) {
-      return true;
-    }
-    for (let i = 0; i < this.state.ghosts.length; i++) {
-      const g = this.state.ghosts[i];
-      if (g.alive && g.x === x && g.y === y) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   private evaluateMechanisms(silent: boolean, events?: SimulationEvent[]): void {
-    // Pressure plates
-    for (let i = 0; i < this.state.pressurePlates.length; i++) {
-      const plate = this.state.pressurePlates[i];
-      const wasPressed = plate.pressed;
-      plate.pressed = this.hasOccupantAt(plate.x, plate.y);
-      if (!silent && events && plate.pressed !== wasPressed) {
-        events.push({
-          type: plate.pressed ? 'PLATE_ON' : 'PLATE_OFF',
-          x: plate.x,
-          y: plate.y,
-        });
-      }
+    const initialDoorOpen = this.state.doors.map((d) => d.isOpen);
+    const initialLaserActive = this.state.lasers.map((l) => l.isActive && !l.disabled);
+    const initialLaserWarning = this.state.lasers.map((l) => l.cycleWarning);
+
+    // 1. Pressure plates
+    InteractionSystem.updatePressurePlates(
+      this.state,
+      silent,
+      events,
+      this.pendingDominoTriggers
+    );
+
+    const firedRuleIdsThisTick = new Set<string>();
+    const appliedOpKeysThisTick = new Set<string>();
+    const allDominoEvents: DominoEvent[] = [];
+
+    // 2. Process Domino Protocol triggers from levers / plates
+    if (!silent && this.pendingDominoTriggers.length > 0) {
+      const pass1 = this.dominoSystem.processTriggers(
+        this.pendingDominoTriggers,
+        this.state,
+        firedRuleIdsThisTick,
+        appliedOpKeysThisTick
+      );
+      allDominoEvents.push(...pass1);
+      this.pendingDominoTriggers = [];
     }
 
-    // Doors
-    for (let i = 0; i < this.state.doors.length; i++) {
-      const door = this.state.doors[i];
-      const cfg = this.level.doors[i];
-      const shouldOpen =
-        door.requiredIds.length > 0
-          ? this.evaluateCondition(door.requiredIds, door.logic)
-          : (cfg.initialOpen ?? false);
-      const wasOpen = door.isOpen;
-      // Do not crush/trap an actor standing directly in the doorway
-      if (!shouldOpen && wasOpen && this.hasOccupantAt(door.x, door.y)) {
-        door.isOpen = true;
-      } else {
-        door.isOpen = shouldOpen;
-      }
-      if (!silent && events && door.isOpen !== wasOpen) {
-        events.push({
-          type: door.isOpen ? 'DOOR_OPEN' : 'DOOR_CLOSE',
-          x: door.x,
-          y: door.y,
-        });
-      }
-    }
+    // 3. Reconcile Doors, Cameras, Lasers
+    const canCascadeDoorOrLaser =
+      !silent &&
+      this.dominoSystem.hasRulesForTriggerTypes([
+        'DOOR_OPENED',
+        'DOOR_CLOSED',
+        'LASER_ACTIVATED',
+        'LASER_DEACTIVATED',
+      ]);
 
-    // Camera disables
-    for (let i = 0; i < this.state.cameras.length; i++) {
-      const camCfg = this.level.cameras[i];
-      const cam = this.state.cameras[i];
-      if (camCfg.disableIds && camCfg.disableIds.length > 0) {
-        cam.disabled = this.evaluateCondition(
-          camCfg.disableIds,
-          camCfg.disableLogic ?? 'OR'
+    InteractionSystem.reconcileDoors(
+      this.level,
+      this.state,
+      silent,
+      initialDoorOpen,
+      !canCascadeDoorOrLaser,
+      events
+    );
+    SecuritySystem.reconcileCamerasAndLasers(
+      this.level,
+      this.state,
+      silent,
+      initialLaserWarning,
+      !canCascadeDoorOrLaser,
+      events
+    );
+
+    // 4. Optional pass 2 if any rules react to DOOR_OPENED / DOOR_CLOSED / LASER_ACTIVATED / LASER_DEACTIVATED
+    if (canCascadeDoorOrLaser) {
+      const followUp: QueuedDominoInput[] = [];
+      for (let i = 0; i < this.state.doors.length; i++) {
+        const d = this.state.doors[i];
+        if (d.isOpen !== initialDoorOpen[i]) {
+          followUp.push({
+            trigger: {
+              type: d.isOpen ? 'DOOR_OPENED' : 'DOOR_CLOSED',
+              sourceId: d.id,
+            },
+            sourceAction: `DOOR_STATE:${d.id}`,
+            triggeringEntity: 'SYSTEM',
+          });
+        }
+      }
+      for (let i = 0; i < this.state.lasers.length; i++) {
+        const l = this.state.lasers[i];
+        const activeNow = l.isActive && !l.disabled;
+        if (activeNow !== initialLaserActive[i]) {
+          followUp.push({
+            trigger: {
+              type: activeNow ? 'LASER_ACTIVATED' : 'LASER_DEACTIVATED',
+              sourceId: l.id,
+            },
+            sourceAction: `LASER_STATE:${l.id}`,
+            triggeringEntity: 'SYSTEM',
+          });
+        }
+      }
+      if (followUp.length > 0) {
+        const pass2 = this.dominoSystem.processTriggers(
+          followUp,
+          this.state,
+          firedRuleIdsThisTick,
+          appliedOpKeysThisTick
         );
-      } else {
-        cam.disabled = false;
+        allDominoEvents.push(...pass2);
       }
+
+      InteractionSystem.reconcileDoors(
+        this.level,
+        this.state,
+        silent,
+        initialDoorOpen,
+        true,
+        events
+      );
+      SecuritySystem.reconcileCamerasAndLasers(
+        this.level,
+        this.state,
+        silent,
+        initialLaserWarning,
+        true,
+        events
+      );
     }
 
-    // Lasers (cycle + optional disable switches)
-    const tick = this.state.tick;
-    for (let i = 0; i < this.state.lasers.length; i++) {
-      const cfg = this.level.lasers[i];
-      const laser = this.state.lasers[i];
-      const disabled =
-        cfg.disableIds && cfg.disableIds.length > 0
-          ? this.evaluateCondition(cfg.disableIds, cfg.disableLogic ?? 'OR')
-          : false;
-      laser.disabled = disabled;
-
-      if (disabled) {
-        laser.isActive = false;
-        laser.cycleWarning = false;
-        continue;
-      }
-
-      if (cfg.cycleOffTicks <= 0) {
-        laser.isActive = true;
-        laser.cycleWarning = false;
-        continue;
-      }
-
-      const totalPeriod = cfg.cycleOnTicks + cfg.cycleOffTicks;
-      const phase = ((tick + (cfg.phaseOffsetTicks ?? 0)) % totalPeriod + totalPeriod) % totalPeriod;
-      const isActive = phase < cfg.cycleOnTicks;
-      const warningWindow = Math.min(LASER_WARN_TICKS, cfg.cycleOffTicks);
-      const isWarning = !isActive && totalPeriod - phase <= warningWindow;
-
-      if (!silent && events && isWarning && !laser.cycleWarning) {
-        events.push({ type: 'LASER_WARN', x: cfg.cells[0]?.x, y: cfg.cells[0]?.y });
-      }
-
-      laser.isActive = isActive;
-      laser.cycleWarning = isWarning;
-    }
-  }
-
-  private advanceCameras(tick: number): void {
-    for (let i = 0; i < this.state.cameras.length; i++) {
-      const cfg = this.level.cameras[i];
-      const cam = this.state.cameras[i];
-      const baseRad = (cfg.baseAngleDeg * Math.PI) / 180;
-      if (cfg.sweepAngleDeg === 0 || cfg.sweepPeriodTicks <= 0) {
-        cam.currentAngleRad = baseRad;
-      } else {
-        const sweepRad = (cfg.sweepAngleDeg * Math.PI) / 180;
-        const offset = Math.sin((tick * Math.PI * 2) / cfg.sweepPeriodTicks) * (sweepRad * 0.5);
-        cam.currentAngleRad = baseRad + offset;
-      }
-    }
-  }
-
-  private advanceGuards(): void {
-    for (let i = 0; i < this.state.guards.length; i++) {
-      const guard = this.state.guards[i];
-      const cfg = this.level.guards[i];
-      const waypoints = cfg.waypoints;
-      if (waypoints.length <= 1) {
-        continue;
-      }
-
-      if (guard.alertTimer > 0) {
-        guard.alertTimer--;
-        if (guard.alertTimer === 0) {
-          guard.state = guard.waitTimer > 0 ? 'WAIT' : 'PATROL';
-        }
-        continue;
-      }
-
-      if (guard.moveTimer > 0) {
-        guard.moveTimer--;
-        if (guard.moveTimer === Math.floor(guard.moveDuration / 2)) {
-          guard.x = guard.toX;
-          guard.y = guard.toY;
-        }
-        if (guard.moveTimer === 0) {
-          guard.fromX = guard.x;
-          guard.fromY = guard.y;
-          guard.toX = guard.x;
-          guard.toY = guard.y;
-          const targetWp = waypoints[guard.waypointIndex];
-          if (guard.x === targetWp.x && guard.y === targetWp.y) {
-            if ((targetWp.waitTicks ?? 0) > 0) {
-              guard.waitTimer = targetWp.waitTicks ?? 0;
-              guard.state = 'WAIT';
-            }
-          }
-        }
-        continue;
-      }
-
-      if (guard.waitTimer > 0) {
-        guard.waitTimer--;
-        if (guard.waitTimer === 0) {
-          guard.state = 'PATROL';
-        }
-        continue;
-      }
-
-      // Advance toward current waypoint target
-      let targetWp = waypoints[guard.waypointIndex];
-      if (guard.x === targetWp.x && guard.y === targetWp.y) {
-        guard.waypointIndex = (guard.waypointIndex + 1) % waypoints.length;
-        targetWp = waypoints[guard.waypointIndex];
-      }
-
-      const dx = targetWp.x - guard.x;
-      const dy = targetWp.y - guard.y;
-      let stepX = 0;
-      let stepY = 0;
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        stepX = Math.sign(dx);
-      } else {
-        stepY = Math.sign(dy);
-      }
-
-      if (stepX !== 0 || stepY !== 0) {
-        const nx = guard.x + stepX;
-        const ny = guard.y + stepY;
-        guard.facingAngleRad = Math.atan2(stepY, stepX);
-
-        if (!isBlockedForMove(this.level, this.state.doors, nx, ny)) {
-          guard.fromX = guard.x;
-          guard.fromY = guard.y;
-          guard.toX = nx;
-          guard.toY = ny;
-          guard.moveTimer = guard.moveDuration;
-          guard.state = 'PATROL';
-        } else {
-          // Try secondary axis if primary blocked
-          const altX = stepX === 0 ? Math.sign(dx) : 0;
-          const altY = stepY === 0 ? Math.sign(dy) : 0;
-          if (
-            (altX !== 0 || altY !== 0) &&
-            !isBlockedForMove(this.level, this.state.doors, guard.x + altX, guard.y + altY)
-          ) {
-            guard.facingAngleRad = Math.atan2(altY, altX);
-            guard.fromX = guard.x;
-            guard.fromY = guard.y;
-            guard.toX = guard.x + altX;
-            guard.toY = guard.y + altY;
-            guard.moveTimer = guard.moveDuration;
-            guard.state = 'PATROL';
-          }
-        }
-      }
-    }
-  }
-
-  private checkSecurity(tick: number, events: SimulationEvent[]): void {
-    const px = this.state.player.x;
-    const py = this.state.player.y;
-
-    // 1. Guards
-    for (let i = 0; i < this.state.guards.length; i++) {
-      const guard = this.state.guards[i];
-
-      // Check ghosts -> derez on guard sight
-      for (let gIdx = 0; gIdx < this.state.ghosts.length; gIdx++) {
-        const ghost = this.state.ghosts[gIdx];
-        if (!ghost.alive) continue;
-        const sameTile = guard.x === ghost.x && guard.y === ghost.y;
-        const seen =
-          sameTile ||
-          isPointInVisionCone(
-            this.level,
-            this.state.doors,
-            guard.x,
-            guard.y,
-            guard.facingAngleRad,
-            guard.visionFovRad,
-            guard.visionRange,
-            ghost.x,
-            ghost.y
-          );
-        if (seen) {
-          ghost.alive = false;
-          ghost.derezzedAtTick = tick;
-          guard.alertTimer = GUARD_ALERT_PAUSE_TICKS;
-          guard.state = 'ALERT';
-          events.push({ type: 'GHOST_DEREZ', x: ghost.x, y: ghost.y, actorId: ghost.id });
-        }
-      }
-
-      // Check active player
-      const playerSameTile = guard.x === px && guard.y === py;
-      if (
-        playerSameTile ||
-        isPointInVisionCone(
-          this.level,
-          this.state.doors,
-          guard.x,
-          guard.y,
-          guard.facingAngleRad,
-          guard.visionFovRad,
-          guard.visionRange,
-          px,
-          py
-        )
-      ) {
-        guard.state = 'ALERT';
-        this.state.phase = 'FAILED';
-        this.state.failureReason = 'GUARD_DETECTED';
-        events.push({ type: 'PLAYER_DETECTED_GUARD', x: px, y: py });
-        return;
-      }
-    }
-
-    // 2. Security Cameras
-    for (let i = 0; i < this.state.cameras.length; i++) {
-      const cam = this.state.cameras[i];
-      if (cam.disabled) continue;
-
-      // Ghosts derez in camera cone
-      for (let gIdx = 0; gIdx < this.state.ghosts.length; gIdx++) {
-        const ghost = this.state.ghosts[gIdx];
-        if (!ghost.alive) continue;
-        if (
-          isPointInVisionCone(
-            this.level,
-            this.state.doors,
-            cam.x,
-            cam.y,
-            cam.currentAngleRad,
-            cam.fovRad,
-            cam.range,
-            ghost.x,
-            ghost.y
-          )
-        ) {
-          ghost.alive = false;
-          ghost.derezzedAtTick = tick;
-          events.push({ type: 'GHOST_DEREZ', x: ghost.x, y: ghost.y, actorId: ghost.id });
-        }
-      }
-
-      // Active player detection
-      if (
-        isPointInVisionCone(
-          this.level,
-          this.state.doors,
-          cam.x,
-          cam.y,
-          cam.currentAngleRad,
-          cam.fovRad,
-          cam.range,
-          px,
-          py
-        )
-      ) {
-        this.state.phase = 'FAILED';
-        this.state.failureReason = 'CAMERA_DETECTED';
-        events.push({ type: 'PLAYER_DETECTED_CAMERA', x: px, y: py });
-        return;
-      }
-    }
-
-    // 3. Lasers (detect active player)
-    for (let i = 0; i < this.state.lasers.length; i++) {
-      const laser = this.state.lasers[i];
-      if (!laser.isActive || laser.disabled) continue;
-      for (let c = 0; c < laser.cells.length; c++) {
-        const cell = laser.cells[c];
-        if (cell.x === px && cell.y === py) {
-          this.state.phase = 'FAILED';
-          this.state.failureReason = 'LASER_BREACH';
-          events.push({ type: 'PLAYER_DETECTED_LASER', x: px, y: py });
-          return;
-        }
-      }
-    }
+    this.state.dominoEvents = allDominoEvents;
   }
 }
