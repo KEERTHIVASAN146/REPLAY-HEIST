@@ -1,0 +1,148 @@
+{
+  "id": 16,
+  "name": "Sentry Corridor",
+  "world": 2,
+  "difficulty": 2,
+  "width": 15,
+  "height": 9,
+  "layout": [
+    "###############",
+    "#.....#..#.#..#",
+    "#........#.#..#",
+    "#..#..#....#..#",
+    "#.....#..#.#..#",
+    "#..#..#.......#",
+    "#.....#..#.#..#",
+    "#.....#..#.#..#",
+    "###############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 13,
+    "y": 7
+  },
+  "exit": {
+    "x": 13,
+    "y": 1
+  },
+  "guards": [],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 8,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [
+    {
+      "id": "S2",
+      "x": 10,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 7,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 6,
+      "y": 2,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 11,
+      "y": 5,
+      "requiredIds": [
+        "S2"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Main Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L16_DOMINO_OPTIMAL",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": -20,
+          "sweepAngleDeg": 30,
+          "notification": "CAMERA NETWORK → RECONFIGURED"
+        }
+      ]
+    }
+  ],
+  "maxGhosts": 2,
+  "optimalGhosts": 2,
+  "timeLimitTicks": 3600,
+  "hint": "Flip power switches to reconfigure cameras and open gates between sweeps."
+}

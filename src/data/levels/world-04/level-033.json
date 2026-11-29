@@ -1,0 +1,265 @@
+{
+  "id": 33,
+  "name": "Three-Way Lock",
+  "world": 4,
+  "difficulty": 4,
+  "width": 15,
+  "height": 11,
+  "layout": [
+    "###############",
+    "#......#.#.#..#",
+    "#..#.#.#.#.#..#",
+    "#......#...#..#",
+    "#..........#..#",
+    "#......#...#..#",
+    "#......#......#",
+    "#......#...#..#",
+    "#..#.#.#.#.#..#",
+    "#......#.#.#..#",
+    "###############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 13,
+    "y": 1
+  },
+  "exit": {
+    "x": 13,
+    "y": 9
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 8,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 8,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 16,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    },
+    {
+      "id": "G2",
+      "waypoints": [
+        {
+          "x": 4,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 4,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 60
+    }
+  ],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 8,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [
+    {
+      "id": "S2",
+      "x": 10,
+      "y": 9,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 7,
+      "y": 4,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 11,
+      "y": 6,
+      "requiredIds": [
+        "S2"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [
+    {
+      "id": "LZ1",
+      "cells": [
+        {
+          "x": 8,
+          "y": 5
+        }
+      ],
+      "cycleOnTicks": 114,
+      "cycleOffTicks": 104,
+      "phaseOffsetTicks": 74,
+      "disableIds": [
+        "S1"
+      ],
+      "disableLogic": "OR"
+    }
+  ],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Main Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 5
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L33_DOMINO_OPTIMAL",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "DEACTIVATE",
+          "notification": "LASER GRID → DEACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": -20,
+          "sweepAngleDeg": 30,
+          "notification": "CAMERA NETWORK → RECONFIGURED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 8,
+            "y": 2
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING"
+        }
+      ]
+    },
+    {
+      "id": "L33_SCENARIO_D_OVERLOAD",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S2"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S1"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "OVERLOAD",
+          "notification": "EMERGENCY POWER → CIRCUIT OVERLOAD"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "ACTIVATE",
+          "notification": "LASER GRID → EMERGENCY ACTIVE"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "BACKUP_SWEEP",
+          "notification": "CAMERA NETWORK → ALERT SWEEP"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 10,
+            "y": 9
+          },
+          "durationTicks": 240,
+          "notification": "GUARD RESPONSE → INVESTIGATING BREACH"
+        }
+      ]
+    }
+  ],
+  "maxGhosts": 3,
+  "optimalGhosts": 2,
+  "timeLimitTicks": 3600,
+  "hint": "Hold prerequisite plates with ghosts before flipping the main Domino lever."
+}
