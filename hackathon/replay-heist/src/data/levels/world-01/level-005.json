@@ -1,0 +1,79 @@
+{
+  "id": 5,
+  "name": "Twin Relay",
+  "world": 1,
+  "difficulty": 2,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#....#...#..#",
+    "#....#...#..#",
+    "#....#...#..#",
+    "#........#..#",
+    "#....#...#..#",
+    "#....#......#",
+    "#....#...#..#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 11,
+    "y": 2
+  },
+  "exit": {
+    "x": 11,
+    "y": 6
+  },
+  "guards": [],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "L1",
+      "x": 7,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "P1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 5,
+      "y": 4,
+      "requiredIds": [
+        "P1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 9,
+      "y": 6,
+      "requiredIds": [
+        "L1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 2,
+  "optimalGhosts": 1,
+  "timeLimitTicks": 3600,
+  "hint": "Have Ghost 1 hold the entry plate, then flip the inner lever yourself."
+}

@@ -1,0 +1,136 @@
+{
+  "id": 35,
+  "name": "Command Rotunda",
+  "world": 4,
+  "difficulty": 4,
+  "width": 15,
+  "height": 11,
+  "layout": [
+    "###############",
+    "#......#.#....#",
+    "#..#...#.#....#",
+    "#......#......#",
+    "#......#......#",
+    "#......#.#...##",
+    "#.............#",
+    "#......#......#",
+    "#..#...#.#....#",
+    "#......#.#....#",
+    "###############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 13,
+    "y": 1
+  },
+  "exit": {
+    "x": 13,
+    "y": 9
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 8,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 8,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 16,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    },
+    {
+      "id": "G2",
+      "waypoints": [
+        {
+          "x": 4,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 4,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 60
+    }
+  ],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 8,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 10,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ]
+    },
+    {
+      "id": "S3",
+      "x": 10,
+      "y": 9,
+      "targetIds": [
+        "D2"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 7,
+      "y": 6,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 11,
+      "y": 5,
+      "requiredIds": [
+        "S2",
+        "S3"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 3,
+  "optimalGhosts": 3,
+  "timeLimitTicks": 3600,
+  "hint": "Plan all three runs before executing multi-wing switches."
+}

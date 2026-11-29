@@ -1,0 +1,116 @@
+{
+  "id": 23,
+  "name": "Phase Gate",
+  "world": 3,
+  "difficulty": 3,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#.....#.#.#.#",
+    "#...#.#.#.#.#",
+    "#.....#...#.#",
+    "#..#........#",
+    "#.....#...#.#",
+    "#...#.#.#.#.#",
+    "#.....#.#.#.#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 11,
+    "y": 1
+  },
+  "exit": {
+    "x": 11,
+    "y": 7
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 7,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 7,
+          "y": 6,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 17,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 7,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 2,
+      "y": 7,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 6,
+      "y": 4,
+      "requiredIds": [
+        "S1",
+        "S2"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [
+    {
+      "id": "LZ1",
+      "cells": [
+        {
+          "x": 7,
+          "y": 4
+        }
+      ],
+      "cycleOnTicks": 108,
+      "cycleOffTicks": 108,
+      "phaseOffsetTicks": 74,
+      "disableIds": [
+        "S1"
+      ],
+      "disableLogic": "OR"
+    }
+  ],
+  "maxGhosts": 3,
+  "optimalGhosts": 2,
+  "timeLimitTicks": 3600,
+  "hint": "Wait for laser cycles or trigger switch bypasses before crossing."
+}

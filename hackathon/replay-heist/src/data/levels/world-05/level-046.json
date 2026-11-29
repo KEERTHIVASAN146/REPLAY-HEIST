@@ -1,0 +1,171 @@
+{
+  "id": 46,
+  "name": "Tactical Alcove",
+  "world": 5,
+  "difficulty": 5,
+  "width": 17,
+  "height": 11,
+  "layout": [
+    "#################",
+    "#.......#..#.#..#",
+    "#.....#.#..#.#..#",
+    "#.......#.......#",
+    "#.......#....#..#",
+    "#..#....#....#..#",
+    "#.......#....#..#",
+    "#............#..#",
+    "#.....#.#..#.#..#",
+    "#.......#..#.#..#",
+    "#################"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 15,
+    "y": 9
+  },
+  "exit": {
+    "x": 15,
+    "y": 1
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 9,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 9,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 15,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    },
+    {
+      "id": "G2",
+      "waypoints": [
+        {
+          "x": 4,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 4,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 17,
+      "visionRange": 4,
+      "visionFovDeg": 60
+    }
+  ],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 9,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    },
+    {
+      "id": "C2",
+      "x": 14,
+      "y": 5,
+      "baseAngleDeg": 180,
+      "sweepAngleDeg": 70,
+      "sweepPeriodTicks": 260,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 2,
+      "y": 9,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S3",
+      "x": 12,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 8,
+      "y": 7,
+      "requiredIds": [
+        "S1",
+        "S2"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 13,
+      "y": 3,
+      "requiredIds": [
+        "S3"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [
+    {
+      "id": "LZ1",
+      "cells": [
+        {
+          "x": 9,
+          "y": 5
+        }
+      ],
+      "cycleOnTicks": 120,
+      "cycleOffTicks": 100,
+      "phaseOffsetTicks": 5
+    },
+    {
+      "id": "LZ2",
+      "cells": [
+        {
+          "x": 15,
+          "y": 5
+        }
+      ],
+      "cycleOnTicks": 105,
+      "cycleOffTicks": 95,
+      "phaseOffsetTicks": 60
+    }
+  ],
+  "maxGhosts": 3,
+  "optimalGhosts": 3,
+  "timeLimitTicks": 3600,
+  "hint": "Layer ghost timelines to clear interconnected locks."
+}

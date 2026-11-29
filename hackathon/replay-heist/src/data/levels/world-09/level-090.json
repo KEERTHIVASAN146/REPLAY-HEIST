@@ -1,0 +1,99 @@
+{
+  "id": 90,
+  "name": "Impossible Sanctum",
+  "world": 9,
+  "difficulty": 9,
+  "width": 19,
+  "height": 13,
+  "layout": [
+    "###################",
+    "##.......#........#",
+    "#..#........#.....#",
+    "#........#........#",
+    "#........#..#.....#",
+    "#........#........#",
+    "#........#.##...###",
+    "#........#........#",
+    "#........#........#",
+    "#........#........#",
+    "#..#.....#..#.....#",
+    "##.......#........#",
+    "###################"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 6
+  },
+  "loot": {
+    "x": 17,
+    "y": 1
+  },
+  "exit": {
+    "x": 17,
+    "y": 11
+  },
+  "guards": [],
+  "cameras": [],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 2,
+      "y": 11,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S3",
+      "x": 13,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ]
+    },
+    {
+      "id": "S4",
+      "x": 13,
+      "y": 11,
+      "targetIds": [
+        "D2"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 9,
+      "y": 2,
+      "requiredIds": [
+        "S1",
+        "S2"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 14,
+      "y": 6,
+      "requiredIds": [
+        "S3",
+        "S4"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 4,
+  "optimalGhosts": 4,
+  "timeLimitTicks": 3600,
+  "hint": "Synchronize up to four past selves under heavy surveillance."
+}

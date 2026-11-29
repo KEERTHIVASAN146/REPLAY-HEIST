@@ -1,0 +1,61 @@
+{
+  "id": 3,
+  "name": "Drafting Maze",
+  "world": 1,
+  "difficulty": 1,
+  "width": 11,
+  "height": 9,
+  "layout": [
+    "###########",
+    "#..#..#...#",
+    "#..#..#...#",
+    "#..##.#...#",
+    "#..##.#...#",
+    "#..#......#",
+    "#.....#...#",
+    "#.....#...#",
+    "###########"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 2
+  },
+  "loot": {
+    "x": 8,
+    "y": 3
+  },
+  "exit": {
+    "x": 9,
+    "y": 7
+  },
+  "guards": [],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "L1",
+      "x": 4,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 6,
+      "y": 5,
+      "requiredIds": [
+        "L1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 2,
+  "optimalGhosts": 0,
+  "timeLimitTicks": 3600,
+  "hint": "Navigate the drafting corridors, flip the north switch, and extract the core."
+}

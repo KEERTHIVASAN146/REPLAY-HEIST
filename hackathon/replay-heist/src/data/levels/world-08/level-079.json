@@ -1,0 +1,186 @@
+{
+  "id": 79,
+  "name": "Sovereign Vault",
+  "world": 8,
+  "difficulty": 8,
+  "width": 19,
+  "height": 13,
+  "layout": [
+    "###################",
+    "#........#..#.#...#",
+    "#..#.#.#.#..#.#...#",
+    "#........#....#...#",
+    "#.#......#....#.#.#",
+    "#........#....#...#",
+    "#........#....#...#",
+    "#........#....#...#",
+    "#........#....#...#",
+    "#........#....#...#",
+    "#..#.#.#....#.....#",
+    "#........#..#.#...#",
+    "###################"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 6
+  },
+  "loot": {
+    "x": 17,
+    "y": 1
+  },
+  "exit": {
+    "x": 17,
+    "y": 11
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 10,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 10,
+          "y": 10,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 12,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    },
+    {
+      "id": "G2",
+      "waypoints": [
+        {
+          "x": 4,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 4,
+          "y": 10,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 14,
+      "visionRange": 4,
+      "visionFovDeg": 60
+    }
+  ],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 10,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    },
+    {
+      "id": "C2",
+      "x": 16,
+      "y": 6,
+      "baseAngleDeg": 180,
+      "sweepAngleDeg": 70,
+      "sweepPeriodTicks": 260,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 2,
+      "y": 11,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S3",
+      "x": 13,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ]
+    },
+    {
+      "id": "S4",
+      "x": 13,
+      "y": 11,
+      "targetIds": [
+        "D2"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 9,
+      "y": 10,
+      "requiredIds": [
+        "S1",
+        "S2"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 14,
+      "y": 10,
+      "requiredIds": [
+        "S3",
+        "S4"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [
+    {
+      "id": "LZ1",
+      "cells": [
+        {
+          "x": 10,
+          "y": 6
+        }
+      ],
+      "cycleOnTicks": 138,
+      "cycleOffTicks": 88,
+      "phaseOffsetTicks": 116,
+      "disableIds": [
+        "S1"
+      ],
+      "disableLogic": "OR"
+    },
+    {
+      "id": "LZ2",
+      "cells": [
+        {
+          "x": 17,
+          "y": 6
+        }
+      ],
+      "cycleOnTicks": 105,
+      "cycleOffTicks": 95,
+      "phaseOffsetTicks": 60
+    }
+  ],
+  "maxGhosts": 4,
+  "optimalGhosts": 4,
+  "timeLimitTicks": 3600,
+  "hint": "Navigate multi-guard crossfire across large vault corridors."
+}

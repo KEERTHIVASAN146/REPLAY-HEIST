@@ -1,0 +1,79 @@
+{
+  "id": 9,
+  "name": "Shadow Plate",
+  "world": 1,
+  "difficulty": 3,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#.......#...#",
+    "#.......#...#",
+    "#.###...#...#",
+    "#...........#",
+    "#.......#...#",
+    "#.......#...#",
+    "#.......#...#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 10,
+    "y": 6
+  },
+  "exit": {
+    "x": 11,
+    "y": 2
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 6,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 6,
+          "y": 7,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 70
+    }
+  ],
+  "cameras": [],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "P1",
+      "x": 3,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 8,
+      "y": 4,
+      "requiredIds": [
+        "P1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 2,
+  "optimalGhosts": 1,
+  "timeLimitTicks": 3600,
+  "hint": "Shelter Ghost 1 on the shielded plate so the guard cannot derez them."
+}

@@ -1,0 +1,90 @@
+{
+  "id": 13,
+  "name": "Dual Airlock",
+  "world": 2,
+  "difficulty": 2,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#.....#.#.#.#",
+    "#.....#.#.#.#",
+    "#.....#...#.#",
+    "#...#.......#",
+    "#...#.#.#.#.#",
+    "#.....#.#.#.#",
+    "#.....#.#.#.#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 11,
+    "y": 1
+  },
+  "exit": {
+    "x": 11,
+    "y": 7
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 7,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 7,
+          "y": 6,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 7,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 6,
+      "y": 4,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 2,
+  "optimalGhosts": 1,
+  "timeLimitTicks": 3600,
+  "hint": "Time your movement between camera sweeps and hold plates safely."
+}

@@ -1,0 +1,100 @@
+{
+  "id": 41,
+  "name": "Subterranean Gate",
+  "world": 5,
+  "difficulty": 5,
+  "width": 15,
+  "height": 11,
+  "layout": [
+    "###############",
+    "##.....#...#..#",
+    "#....#...#.#..#",
+    "#......#...#..#",
+    "#......#...#..#",
+    "#..#...#...#..#",
+    "#......#...#..#",
+    "#......#...#..#",
+    "#....#.#.#....#",
+    "#......#...#..#",
+    "###############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 13,
+    "y": 1
+  },
+  "exit": {
+    "x": 13,
+    "y": 9
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 8,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 8,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 15,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "S2",
+      "x": 10,
+      "y": 9,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 7,
+      "y": 2,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 11,
+      "y": 8,
+      "requiredIds": [
+        "S2"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 3,
+  "optimalGhosts": 2,
+  "timeLimitTicks": 3600,
+  "hint": "Layer ghost timelines to clear interconnected locks."
+}

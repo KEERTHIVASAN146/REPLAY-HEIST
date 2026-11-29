@@ -1,0 +1,60 @@
+{
+  "id": 7,
+  "name": "Night Watch",
+  "world": 1,
+  "difficulty": 2,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#...........#",
+    "#....#......#",
+    "#....#......#",
+    "#...........#",
+    "#.......#...#",
+    "#.......#...#",
+    "#...........#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 10,
+    "y": 2
+  },
+  "exit": {
+    "x": 11,
+    "y": 7
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 6,
+          "y": 2,
+          "waitTicks": 24
+        },
+        {
+          "x": 6,
+          "y": 6,
+          "waitTicks": 24
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 70
+    }
+  ],
+  "cameras": [],
+  "levers": [],
+  "pressurePlates": [],
+  "doors": [],
+  "lasers": [],
+  "maxGhosts": 2,
+  "optimalGhosts": 0,
+  "timeLimitTicks": 3600,
+  "hint": "Watch the guard patrol cycle and slip behind their vision cone."
+}

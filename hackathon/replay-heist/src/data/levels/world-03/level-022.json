@@ -1,0 +1,120 @@
+{
+  "id": 22,
+  "name": "Breaker Switch",
+  "world": 3,
+  "difficulty": 3,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#.....#.#.#.#",
+    "#.....#.#.#.#",
+    "#.........#.#",
+    "#...#.#...#.#",
+    "#.....#.....#",
+    "#...#.#.#.#.#",
+    "#.....#.#.#.#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 11,
+    "y": 7
+  },
+  "exit": {
+    "x": 11,
+    "y": 1
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 7,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 7,
+          "y": 6,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 17,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 7,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 9,
+      "y": 7,
+      "targetIds": [
+        "D2"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 6,
+      "y": 3,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 10,
+      "y": 5,
+      "requiredIds": [
+        "S2"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [
+    {
+      "id": "LZ1",
+      "cells": [
+        {
+          "x": 7,
+          "y": 4
+        }
+      ],
+      "cycleOnTicks": 108,
+      "cycleOffTicks": 108,
+      "phaseOffsetTicks": 37
+    }
+  ],
+  "maxGhosts": 3,
+  "optimalGhosts": 2,
+  "timeLimitTicks": 3600,
+  "hint": "Wait for laser cycles or trigger switch bypasses before crossing."
+}

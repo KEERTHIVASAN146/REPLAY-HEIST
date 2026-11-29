@@ -1,0 +1,90 @@
+{
+  "id": 10,
+  "name": "Training Graduation",
+  "world": 1,
+  "difficulty": 3,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#.......#...#",
+    "#.......#...#",
+    "####....#...#",
+    "#...........#",
+    "#....#..#...#",
+    "#.......#...#",
+    "#.......#...#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 11,
+    "y": 2
+  },
+  "exit": {
+    "x": 11,
+    "y": 7
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 6,
+          "y": 2,
+          "waitTicks": 24
+        },
+        {
+          "x": 6,
+          "y": 6,
+          "waitTicks": 24
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "L1",
+      "x": 5,
+      "y": 7,
+      "targetIds": [
+        "D1"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "P1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 8,
+      "y": 4,
+      "requiredIds": [
+        "P1",
+        "L1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 2,
+  "optimalGhosts": 2,
+  "timeLimitTicks": 3600,
+  "hint": "Combine a held plate and a toggled lever past the guard to breach the Training Vault."
+}

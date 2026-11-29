@@ -1,0 +1,107 @@
+{
+  "id": 61,
+  "name": "Nested Threshold",
+  "world": 7,
+  "difficulty": 7,
+  "width": 17,
+  "height": 11,
+  "layout": [
+    "#################",
+    "##.....#.....#..#",
+    "#..........#.#..#",
+    "#..#..##.....#..#",
+    "#......#.....#..#",
+    "#......#..#..#..#",
+    "#......#.....#..#",
+    "#..#...#.....#..#",
+    "#......#...#....#",
+    "#......#.....#..#",
+    "#################"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 15,
+    "y": 1
+  },
+  "exit": {
+    "x": 15,
+    "y": 9
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 9,
+          "y": 2,
+          "waitTicks": 18
+        },
+        {
+          "x": 9,
+          "y": 8,
+          "waitTicks": 18
+        }
+      ],
+      "stepTicks": 13,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [],
+  "levers": [],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 12,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ]
+    },
+    {
+      "id": "S3",
+      "x": 12,
+      "y": 9,
+      "targetIds": [
+        "D2"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 7,
+      "y": 2,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 13,
+      "y": 8,
+      "requiredIds": [
+        "S2",
+        "S3"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 4,
+  "optimalGhosts": 3,
+  "timeLimitTicks": 3600,
+  "hint": "Hold entry doors open for later ghosts to reach deeper switches."
+}

@@ -1,0 +1,90 @@
+{
+  "id": 38,
+  "name": "Vault Intersection",
+  "world": 4,
+  "difficulty": 4,
+  "width": 17,
+  "height": 11,
+  "layout": [
+    "#################",
+    "##......#....#..#",
+    "#..#..#....#.#..#",
+    "#.......#....#..#",
+    "#.......#....#..#",
+    "#.......#....#..#",
+    "#.......#....#..#",
+    "#.......#.......#",
+    "#..#..#.#..#.#..#",
+    "##......#....#..#",
+    "#################"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 15,
+    "y": 9
+  },
+  "exit": {
+    "x": 15,
+    "y": 1
+  },
+  "guards": [],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "S3",
+      "x": 12,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 2,
+      "y": 9,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 8,
+      "y": 2,
+      "requiredIds": [
+        "S1",
+        "S2"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 13,
+      "y": 7,
+      "requiredIds": [
+        "S3"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "maxGhosts": 3,
+  "optimalGhosts": 3,
+  "timeLimitTicks": 3600,
+  "hint": "Plan all three runs before executing multi-wing switches."
+}
