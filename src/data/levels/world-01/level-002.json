@@ -1,0 +1,123 @@
+{
+  "id": 2,
+  "name": "Bulkhead Override",
+  "world": 1,
+  "difficulty": 1,
+  "width": 11,
+  "height": 9,
+  "layout": [
+    "###########",
+    "#.....#...#",
+    "#..#..#...#",
+    "#.....#...#",
+    "#.........#",
+    "#.....#...#",
+    "#..#..#...#",
+    "#.....#...#",
+    "###########"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 8,
+    "y": 2
+  },
+  "exit": {
+    "x": 9,
+    "y": 6
+  },
+  "guards": [],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "L1",
+      "x": 4,
+      "y": 2,
+      "targetIds": [
+        "D1"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 6,
+      "y": 4,
+      "requiredIds": [
+        "L1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Main Power Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    },
+    {
+      "id": "VAULT_RELAY",
+      "label": "Bulkhead Relay",
+      "initialPowered": false,
+      "initialRoute": "LOCKED"
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L2_POWER_CASCADE",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "L1"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        }
+      ]
+    },
+    {
+      "id": "L2_RELAY_UNLOCK",
+      "trigger": {
+        "type": "CIRCUIT_POWERED",
+        "sourceId": "MAIN_BUS"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "VAULT_RELAY",
+          "operation": "POWER_ON",
+          "route": "ENGAGED",
+          "notification": "RELAY ENERGIZED → BULKHEAD"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        }
+      ]
+    }
+  ],
+  "maxGhosts": 2,
+  "optimalGhosts": 0,
+  "timeLimitTicks": 3600,
+  "hint": "Press E near the lever to route power through the Vault Bus and open the door."
+}

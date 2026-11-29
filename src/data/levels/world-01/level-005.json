@@ -1,0 +1,155 @@
+{
+  "id": 5,
+  "name": "Twin Relay",
+  "world": 1,
+  "difficulty": 2,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#....#...#..#",
+    "#....#...#..#",
+    "#....#...#..#",
+    "#........#..#",
+    "#....#...#..#",
+    "#....#......#",
+    "#....#...#..#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 11,
+    "y": 2
+  },
+  "exit": {
+    "x": 11,
+    "y": 6
+  },
+  "guards": [],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "L1",
+      "x": 7,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "P1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 5,
+      "y": 4,
+      "requiredIds": [
+        "P1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 9,
+      "y": 6,
+      "requiredIds": [
+        "L1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Main Vault Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    },
+    {
+      "id": "INNER_BUS",
+      "label": "Inner Vault Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY"
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L5_PLATE_ROUTE",
+      "trigger": {
+        "type": "PLATE_PRESSED",
+        "sourceId": "P1"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "BRIDGE_READY",
+          "notification": "POWER ROUTED → OUTER GATE"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "OUTER DOOR → UNLOCKED"
+        }
+      ]
+    },
+    {
+      "id": "L5_LEVER_CASCADE",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "L1"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "P1"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "INNER_BUS",
+          "operation": "SET_ROUTE",
+          "route": "INNER_VAULT",
+          "notification": "POWER ROUTED → INNER VAULT"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "INNER DOOR → UNLOCKED"
+        },
+        {
+          "system": "MECHANISM",
+          "targetId": "L1",
+          "operation": "LOCK_LEVER",
+          "notification": "CIRCUIT LOCKED → VAULT SECURE"
+        }
+      ]
+    }
+  ],
+  "maxGhosts": 2,
+  "optimalGhosts": 1,
+  "timeLimitTicks": 3600,
+  "hint": "Have Ghost 1 hold the entry plate, then flip the inner lever to complete the Domino route."
+}

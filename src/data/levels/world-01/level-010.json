@@ -1,0 +1,179 @@
+{
+  "id": 10,
+  "name": "Training Graduation",
+  "world": 1,
+  "difficulty": 3,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#.......#...#",
+    "#.......#...#",
+    "####....#...#",
+    "#...........#",
+    "#....#..#...#",
+    "#.......#...#",
+    "#.......#...#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 11,
+    "y": 2
+  },
+  "exit": {
+    "x": 11,
+    "y": 7
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 6,
+          "y": 2,
+          "waitTicks": 24
+        },
+        {
+          "x": 6,
+          "y": 6,
+          "waitTicks": 24
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "L1",
+      "x": 5,
+      "y": 7,
+      "targetIds": [
+        "D1"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "P1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 8,
+      "y": 4,
+      "requiredIds": [
+        "P1",
+        "L1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Training Core Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 5
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L10_CONDITIONAL_SUCCESS",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "L1"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "P1"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → TRAINING CORE"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 6,
+            "y": 2
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING NORTH"
+        }
+      ]
+    },
+    {
+      "id": "L10_CONDITIONAL_OVERLOAD",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "L1"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "P1"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "OVERLOAD",
+          "notification": "CIRCUIT OVERLOAD → PLATE P1 REQUIRED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 5,
+            "y": 7
+          },
+          "durationTicks": 220,
+          "notification": "GUARD RESPONSE → ALERT INVESTIGATION"
+        }
+      ]
+    }
+  ],
+  "maxGhosts": 2,
+  "optimalGhosts": 2,
+  "timeLimitTicks": 3600,
+  "hint": "Ghost 1 must hold P1 before Ghost 2 pulls L1—otherwise the main bus overloads!"
+}

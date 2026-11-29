@@ -1,0 +1,314 @@
+{
+  "id": 39,
+  "name": "Tri-Switch Hub",
+  "world": 4,
+  "difficulty": 4,
+  "width": 17,
+  "height": 11,
+  "layout": [
+    "#################",
+    "#......#...#.#..#",
+    "#......#...#.#..#",
+    "#..#.........#..#",
+    "#......#.....#..#",
+    "#......#..#..#..#",
+    "#......#........#",
+    "#..#...#.....#..#",
+    "#......#...#.#..#",
+    "#......#...#.#..#",
+    "#################"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 5
+  },
+  "loot": {
+    "x": 15,
+    "y": 1
+  },
+  "exit": {
+    "x": 15,
+    "y": 9
+  },
+  "guards": [],
+  "cameras": [
+    {
+      "id": "C1",
+      "x": 9,
+      "y": 1,
+      "baseAngleDeg": 105,
+      "sweepAngleDeg": 60,
+      "sweepPeriodTicks": 240,
+      "fovDeg": 45,
+      "range": 4
+    }
+  ],
+  "levers": [
+    {
+      "id": "S3",
+      "x": 12,
+      "y": 9,
+      "targetIds": [
+        "D2"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [
+    {
+      "id": "S1",
+      "x": 2,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ]
+    },
+    {
+      "id": "S2",
+      "x": 12,
+      "y": 1,
+      "targetIds": [
+        "D2"
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 7,
+      "y": 3,
+      "requiredIds": [
+        "S1"
+      ],
+      "logic": "AND"
+    },
+    {
+      "id": "D2",
+      "x": 13,
+      "y": 6,
+      "requiredIds": [
+        "S2",
+        "S3"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [
+    {
+      "id": "LZ1",
+      "cells": [
+        {
+          "x": 9,
+          "y": 5
+        }
+      ],
+      "cycleOnTicks": 114,
+      "cycleOffTicks": 104,
+      "phaseOffsetTicks": 116,
+      "disableIds": [
+        "S1"
+      ],
+      "disableLogic": "OR"
+    }
+  ],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "Vault Main Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 5
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L39_DOMINO_OPTIMAL",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S2"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → MAIN VAULT",
+          "emitTrigger": {
+            "type": "CIRCUIT_POWERED",
+            "sourceId": "MAIN_BUS"
+          }
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D2",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "DEACTIVATE",
+          "notification": "LASER GRID → DEACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": -20,
+          "sweepAngleDeg": 30,
+          "notification": "CAMERA NETWORK → RECONFIGURED"
+        }
+      ]
+    },
+    {
+      "id": "L39_SCENARIO_A",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S2"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "NORTH_CONDUIT",
+          "notification": "POWER ROUTED → NORTH CONDUIT"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "ACTIVATE",
+          "notification": "LASER GRID → ACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "BACKUP_SWEEP",
+          "notification": "CAMERA NETWORK → BACKUP SURVEILLANCE"
+        }
+      ]
+    },
+    {
+      "id": "L39_SCENARIO_B",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_ACTIVE",
+          "id": "S2"
+        },
+        {
+          "kind": "CIRCUIT_NOT_OVERLOADED",
+          "id": "MAIN_BUS"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "SECONDARY_CIRCUIT",
+          "notification": "POWER ROUTED → SECONDARY CIRCUIT"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "DEACTIVATE",
+          "notification": "LASER GRID → DEACTIVATED"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "ROTATE",
+          "angleDeg": 180,
+          "notification": "CAMERA NETWORK → OPPOSITE CORRIDOR"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "CLOSE",
+          "notification": "OUTER DOOR → SEALED"
+        }
+      ]
+    },
+    {
+      "id": "L39_SCENARIO_D_OVERLOAD",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "S3"
+      },
+      "conditions": [
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S1"
+        },
+        {
+          "kind": "PLATE_INACTIVE",
+          "id": "S2"
+        }
+      ],
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "OVERLOAD",
+          "notification": "EMERGENCY POWER → CIRCUIT OVERLOAD"
+        },
+        {
+          "system": "LASER",
+          "targetId": "LZ1",
+          "operation": "ACTIVATE",
+          "notification": "LASER GRID → EMERGENCY ACTIVE"
+        },
+        {
+          "system": "CAMERA",
+          "targetId": "C1",
+          "operation": "BACKUP_SWEEP",
+          "notification": "CAMERA NETWORK → ALERT SWEEP"
+        }
+      ]
+    }
+  ],
+  "maxGhosts": 3,
+  "optimalGhosts": 3,
+  "timeLimitTicks": 3600,
+  "hint": "Hold prerequisite plates with ghosts before flipping the main Domino lever."
+}

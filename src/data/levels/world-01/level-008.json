@@ -1,0 +1,127 @@
+{
+  "id": 8,
+  "name": "Watchman Gate",
+  "world": 1,
+  "difficulty": 3,
+  "width": 13,
+  "height": 9,
+  "layout": [
+    "#############",
+    "#.......#...#",
+    "#.......#...#",
+    "#...#...#...#",
+    "#...........#",
+    "#...#...#...#",
+    "#.......#...#",
+    "#.......#...#",
+    "#############"
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 4
+  },
+  "loot": {
+    "x": 10,
+    "y": 2
+  },
+  "exit": {
+    "x": 11,
+    "y": 6
+  },
+  "guards": [
+    {
+      "id": "G1",
+      "waypoints": [
+        {
+          "x": 6,
+          "y": 2,
+          "waitTicks": 20
+        },
+        {
+          "x": 6,
+          "y": 7,
+          "waitTicks": 20
+        }
+      ],
+      "stepTicks": 18,
+      "visionRange": 4,
+      "visionFovDeg": 65
+    }
+  ],
+  "cameras": [],
+  "levers": [
+    {
+      "id": "L1",
+      "x": 5,
+      "y": 1,
+      "targetIds": [
+        "D1"
+      ],
+      "mode": "toggle"
+    }
+  ],
+  "pressurePlates": [],
+  "doors": [
+    {
+      "id": "D1",
+      "x": 8,
+      "y": 4,
+      "requiredIds": [
+        "L1"
+      ],
+      "logic": "AND"
+    }
+  ],
+  "lasers": [],
+  "powerCircuits": [
+    {
+      "id": "MAIN_BUS",
+      "label": "East Gate Bus",
+      "initialPowered": false,
+      "initialRoute": "STANDBY",
+      "nodePos": {
+        "x": 2,
+        "y": 4
+      }
+    }
+  ],
+  "dominoRules": [
+    {
+      "id": "L8_DOMINO_LURE",
+      "trigger": {
+        "type": "LEVER_ACTIVATED",
+        "sourceId": "L1"
+      },
+      "consequences": [
+        {
+          "system": "POWER",
+          "targetId": "MAIN_BUS",
+          "operation": "SET_ROUTE",
+          "route": "MAIN_VAULT",
+          "notification": "POWER ROUTED → EAST GATE"
+        },
+        {
+          "system": "DOOR",
+          "targetId": "D1",
+          "operation": "OPEN",
+          "notification": "SECURITY DOOR → UNLOCKED"
+        },
+        {
+          "system": "GUARD",
+          "targetId": "G1",
+          "operation": "INVESTIGATE",
+          "investigatePos": {
+            "x": 6,
+            "y": 7
+          },
+          "durationTicks": 180,
+          "notification": "GUARD RESPONSE → INVESTIGATING SOUTH"
+        }
+      ]
+    }
+  ],
+  "maxGhosts": 2,
+  "optimalGhosts": 1,
+  "timeLimitTicks": 3600,
+  "hint": "Send Ghost 1 to pull the north lever: power reroutes, the gate unlocks, and the guard investigates south."
+}
